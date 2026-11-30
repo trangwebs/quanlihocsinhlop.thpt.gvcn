@@ -58,7 +58,7 @@
             <!-- TRANG 1: ĐĂNG NHẬP -->
             <div id="page-login" class="space-y-4">
                 <div class="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 text-xs text-sky-800 dark:text-sky-300 font-medium">
-                    <strong>*Lưu Ý:</strong> Nhập đúng Tên GVCN hoặc SĐT đã đăng ký cùng mật khẩu (thiết bị mới cần mã xác nhận từ Admin).
+                    <strong>*Lưu Ý:</strong> Nhập đúng Tên GVCN hoặc SĐT đã đăng ký cùng mật khẩu (thiết bị mới hoặc thiết bị đã thu hồi quyền cần mã xác nhận từ Admin).
                 </div>
                 <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
                     <div>
@@ -91,7 +91,6 @@
                             Chưa có tài khoản GVCN? Chuyển sang Trang Tạo Tài Khoản →
                         </button>
                     </div>
-
                 </div>
             </div>
             <!-- TRANG 2: TẠO TÀI KHOẢN GVCN -->
@@ -171,22 +170,31 @@
             </div>
         </div>
     </div>
-    <!-- MODAL XÁC NHẬN THIẾT BỊ MỚI (DÀNH CHO GVCN NHẬP MÃ TỪ ADMIN) -->
+
+    <!-- MODAL XÁC NHẬN THIẾT BỊ MỚI / THIẾT BỊ BỊ THU HỒI (DÀNH CHO GVCN NHẬP MÃ TỪ ADMIN) -->
     <div id="device-verify-modal" class="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl w-full max-w-md border border-slate-200 dark:border-slate-700 overflow-hidden">
             <div class="px-6 py-4 bg-gradient-to-r from-amber-500 to-orange-600 text-white flex justify-between items-center">
-                <h4 class="font-bold text-sm"><i class="fa-solid fa-shield-halved mr-1.5"></i>Xác Nhận Thiết Bị Mới</h4>
+                <h4 class="font-bold text-sm"><i class="fa-solid fa-shield-halved mr-1.5"></i>Xác Nhận Thiết Bị Truy Cập</h4>
                 <button onclick="closeDeviceVerifyModal()" class="text-white hover:opacity-80"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form onsubmit="submitDeviceVerificationCode(event)" class="p-6 space-y-4 text-xs">
                 <div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 space-y-1.5">
                     <p class="font-bold text-sm"><i class="fa-solid fa-paper-plane mr-1"></i> Yêu cầu cấp mã đã gửi về Admin!</p>
+                    <p id="dv-revoked-notice" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-semibold">
+                        <i class="fa-solid fa-ban mr-1"></i> Thiết bị này đã bị thu hồi quyền trước đó. Cần Admin cấp mã mới để truy cập lại.
+                    </p>
                     <p>Tài khoản <strong id="dv-account-name">---</strong> hiện đang dùng <strong id="dv-device-count">0 / 50</strong> thiết bị.</p>
                     <p>Mã thiết bị hiện tại: <code id="dv-device-id" class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-mono font-bold text-indigo-600">---</code></p>
                     <p class="text-[11px] opacity-90">Vui lòng liên hệ <strong>Admin</strong> để nhận mã xác nhận 6 số hiển thị trong mục Quản lý thiết bị.</p>
                 </div>
                 <div>
-                    <label class="block font-bold mb-1.5 text-slate-700 dark:text-slate-200">Nhập mã xác nhận từ Admin (6 chữ số) <span class="text-rose-500">*</span></label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block font-bold text-slate-700 dark:text-slate-200">Nhập mã xác nhận từ Admin (6 chữ số) <span class="text-rose-500">*</span></label>
+                        <button type="button" onclick="refreshPendingVerificationFromCloud()" class="text-[11px] font-bold text-sky-600 hover:underline">
+                            <i class="fa-solid fa-arrows-rotate mr-0.5"></i> Đồng bộ mã
+                        </button>
+                    </div>
                     <input type="text" id="dv-code-input" maxlength="6" required placeholder="VD: 123456"
                         class="w-full px-4 py-3 text-center tracking-[0.35em] text-lg font-extrabold font-mono bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
                 </div>
@@ -200,6 +208,7 @@
             </form>
         </div>
     </div>
+
     <!-- GIAO DIỆN QUẢN TRỊ VIÊN (ADMIN) -->
     <div id="admin-panel" class="hidden flex-grow flex flex-col">
         <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm no-print">
@@ -224,7 +233,6 @@
                     <button onclick="adminExportAllClassesExcel()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
                         <i class="fa-solid fa-file-excel mr-1"></i> Xuất Excel Toàn Bộ
                     </button>
-
                     <button onclick="adminResetAllAccounts()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-bold transition">
                         <i class="fa-solid fa-rotate-left mr-1"></i> Reset Toàn Bộ
                     </button>
@@ -240,7 +248,7 @@
         </header>
         <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-200 leading-relaxed">
-                <strong>Quyền can thiệp của Admin:</strong> Toàn quyền kiểm tra, chỉnh sửa <strong>thông tin hành chính</strong>, quản lý tài khoản, <strong>thao tác trực tiếp trên từng lớp</strong> và xuất dữ liệu hệ thống.
+                <strong>Quyền can thiệp của Admin:</strong> Toàn quyền kiểm tra, chỉnh sửa <strong>thông tin hành chính</strong>, quản lý thiết bị & mã xác nhận, <strong>thao tác trực tiếp trên từng lớp</strong> và xuất dữ liệu hệ thống.
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
@@ -296,6 +304,7 @@
             </div>
         </main>
     </div>
+
     <!-- MODAL ADMIN: QUẢN LÝ THIẾT BỊ & XEM MÃ XÁC NHẬN (TỐI ĐA 50 THIẾT BỊ) -->
     <div id="admin-devices-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl border border-slate-200 dark:border-slate-700 overflow-hidden max-h-[90vh] flex flex-col">
@@ -312,6 +321,7 @@
             </div>
         </div>
     </div>
+
     <!-- GIAO DIỆN CHÍNH KHI ĐÃ ĐĂNG NHẬP -->
     <div id="main-app" class="hidden flex flex-col flex-grow">
         <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm no-print">
@@ -333,30 +343,33 @@
                             </p>
                         </div>
                     </div>
-                    <!-- Navigation Desktop -->
+                    <!-- Navigation Desktop (Giữ nguyên các tab cũ + thêm tab Nhận xét GVCN) -->
                     <nav class="hidden xl:flex items-center space-x-1">
-                        <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-chart-pie"></i><span>Tổng quan</span>
                         </button>
-                        <button onclick="switchTab('class-input')" id="tab-btn-class-input" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('class-input')" id="tab-btn-class-input" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-file-pen"></i><span>Nhập Dữ liệu lớp</span>
                         </button>
-                        <button onclick="switchTab('students')" id="tab-btn-students" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('students')" id="tab-btn-students" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-users"></i><span id="nav-student-count">Danh sách (0)</span>
                         </button>
-                        <button onclick="switchTab('ranking')" id="tab-btn-ranking" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('ranking')" id="tab-btn-ranking" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-trophy"></i><span>Thi đua Tổ</span>
                         </button>
-                        <button onclick="switchTab('conduct')" id="tab-btn-conduct" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('conduct')" id="tab-btn-conduct" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-id-card-clip"></i><span>Hạnh kiểm</span>
                         </button>
-                        <button onclick="switchTab('attendance')" id="tab-btn-attendance" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('attendance')" id="tab-btn-attendance" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-clipboard-user"></i><span>Điểm danh</span>
                         </button>
-                        <button onclick="switchTab('honor')" id="tab-btn-honor" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('honor')" id="tab-btn-honor" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-award"></i><span>Vinh danh</span>
                         </button>
-                        <button onclick="switchTab('export')" id="tab-btn-export" class="px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+                        <button onclick="switchTab('remarks')" id="tab-btn-remarks" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
+                            <i class="fa-solid fa-comment-dots"></i><span>Nhận xét GVCN</span>
+                        </button>
+                        <button onclick="switchTab('export')" id="tab-btn-export" class="px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 transition">
                             <i class="fa-solid fa-file-export"></i><span>Xuất file</span>
                         </button>
                     </nav>
@@ -386,9 +399,11 @@
                 <button onclick="switchTab('conduct')" id="m-tab-conduct" class="flex flex-col items-center px-2 py-1 rounded whitespace-nowrap"><i class="fa-solid fa-id-card-clip mb-0.5"></i><span>Hạnh kiểm</span></button>
                 <button onclick="switchTab('attendance')" id="m-tab-attendance" class="flex flex-col items-center px-2 py-1 rounded whitespace-nowrap"><i class="fa-solid fa-clipboard-user mb-0.5"></i><span>Điểm danh</span></button>
                 <button onclick="switchTab('honor')" id="m-tab-honor" class="flex flex-col items-center px-2 py-1 rounded whitespace-nowrap"><i class="fa-solid fa-award mb-0.5"></i><span>Vinh danh</span></button>
+                <button onclick="switchTab('remarks')" id="m-tab-remarks" class="flex flex-col items-center px-2 py-1 rounded whitespace-nowrap"><i class="fa-solid fa-comment-dots mb-0.5"></i><span>Nhận xét GVCN</span></button>
                 <button onclick="switchTab('export')" id="m-tab-export" class="flex flex-col items-center px-2 py-1 rounded whitespace-nowrap"><i class="fa-solid fa-file-export mb-0.5"></i><span>Xuất file</span></button>
             </div>
         </header>
+
         <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             <!-- TAB 1: TỔNG QUAN -->
             <section id="view-dashboard" class="space-y-6">
@@ -436,6 +451,7 @@
                     <div id="dash-groups-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
                 </div>
             </section>
+
             <!-- TAB 2: NHẬP DỮ LIỆU LỚP -->
             <section id="view-class-input" class="hidden space-y-6">
                 <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
@@ -510,6 +526,7 @@
                     </div>
                 </div>
             </section>
+
             <!-- TAB 3: DANH SÁCH HỌC SINH -->
             <section id="view-students" class="hidden space-y-4">
                 <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row gap-3 justify-between items-center">
@@ -550,6 +567,7 @@
                     </div>
                 </div>
             </section>
+
             <!-- TAB 4: THI ĐUA TỔ -->
             <section id="view-ranking" class="hidden space-y-6">
                 <div class="bg-gradient-to-r from-sky-600 to-indigo-600 rounded-2xl p-6 text-white shadow flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -566,6 +584,7 @@
                 </div>
                 <div id="ranking-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
             </section>
+
             <!-- TAB 5: HẠNH KIỂM -->
             <section id="view-conduct" class="hidden space-y-4">
                 <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -593,6 +612,7 @@
                     </div>
                 </div>
             </section>
+
             <!-- TAB 6: ĐIỂM DANH -->
             <section id="view-attendance" class="hidden space-y-4">
                 <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -623,6 +643,7 @@
                     </div>
                 </div>
             </section>
+
             <!-- TAB 7: VINH DANH -->
             <section id="view-honor" class="hidden space-y-6">
                 <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 rounded-2xl p-6 text-white shadow flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -668,13 +689,103 @@
                     </div>
                 </div>
             </section>
+
+            <!-- TAB 7B (MỚI): NHẬN XÉT CỦA GIÁO VIÊN CHỦ NHIỆM -->
+            <section id="view-remarks" class="hidden space-y-4">
+                <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold flex items-center space-x-2">
+                            <i class="fa-solid fa-comment-dots text-indigo-600"></i>
+                            <span>Nhận Xét Của Giáo Viên Chủ Nhiệm</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">Ghi nhận nhận xét rèn luyện, ý thức, vi phạm (nếu có) và nhận xét chung của GVCN cho từng học sinh theo kỳ/tháng.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                        <input type="text" id="remark-search-input" oninput="renderTeacherRemarksView()" placeholder="Tìm tên học sinh..."
+                            class="px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs flex-grow sm:flex-grow-0">
+                        <select id="remark-period-select" onchange="renderTeacherRemarksView()" class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"></select>
+                        <button onclick="saveAllTeacherRemarks()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow transition">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu tất cả nhận xét
+                        </button>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 uppercase">
+                                    <th class="py-3 px-3 text-center w-12">STT</th>
+                                    <th class="py-3 px-3 min-w-[160px]">Họ và tên</th>
+                                    <th class="py-3 px-3 w-20">Tổ</th>
+                                    <th class="py-3 px-3 min-w-[170px]">Vi phạm (nếu có)</th>
+                                    <th class="py-3 px-3 min-w-[260px]">Nhận xét của GVCN</th>
+                                    <th class="py-3 px-3 text-center w-24">Lưu dòng</th>
+                                </tr>
+                            </thead>
+                            <tbody id="remarks-tbody" class="divide-y divide-slate-200 dark:divide-slate-700 text-xs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <!-- TAB 8: XUẤT FILE -->
             <section id="view-export" class="hidden space-y-6">
+                <!-- KHỐI MỚI: BÁO CÁO KẾT QUẢ HỌC TẬP CẢ LỚP THEO BIỂU MẪU ẢNH -->
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800/70 shadow-sm space-y-5">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-4">
+                        <div>
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold mb-1.5">
+                                <i class="fa-solid fa-table-list"></i> Biểu mẫu theo ảnh đã gửi
+                            </div>
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+                                Xuất Báo Cáo Kết Quả Học Tập Cả Lớp (Kèm Vi Phạm & Nhận Xét GVCN)
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Gồm phần <strong>Báo cáo kết quả học tập</strong> (STT, Họ và tên, Hạnh kiểm, Học lực, ĐTB, XL) và phần <strong>Vi phạm & Nhận xét GVCN</strong> (Vi phạm, Họ tên, Nội dung vi phạm, Nhận xét GVCN).
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Kỳ / Tháng:</label>
+                            <select id="report-period-select" class="px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"></select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-slate-900/60 flex flex-col justify-between space-y-3">
+                            <div class="space-y-1.5">
+                                <div class="font-bold text-sm text-slate-900 dark:text-white"><i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i>Báo Cáo KQHT — Excel (.XLSX)</div>
+                                <p class="text-xs text-slate-600 dark:text-slate-300">Xuất đầy đủ bảng Báo cáo kết quả học tập và bảng Vi phạm / Nhận xét GVCN theo đúng biểu mẫu.</p>
+                            </div>
+                            <button onclick="exportAcademicReportExcel()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                                <i class="fa-solid fa-download mr-1.5"></i> Tải Báo Cáo KQHT (.XLSX)
+                            </button>
+                        </div>
+                        <div class="p-4 rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/40 dark:bg-slate-900/60 flex flex-col justify-between space-y-3">
+                            <div class="space-y-1.5">
+                                <div class="font-bold text-sm text-slate-900 dark:text-white"><i class="fa-solid fa-file-word text-sky-600 mr-1.5"></i>Báo Cáo KQHT — Word (.DOC)</div>
+                                <p class="text-xs text-slate-600 dark:text-slate-300">Trình bày chuẩn mẫu hành chính Trường – Lớp – Năm học, bảng KQHT và Vi phạm / Nhận xét GVCN để chỉnh sửa.</p>
+                            </div>
+                            <button onclick="exportAcademicReportWord()" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                                <i class="fa-solid fa-download mr-1.5"></i> Tải Báo Cáo KQHT (.DOC)
+                            </button>
+                        </div>
+                        <div class="p-4 rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-slate-900/60 flex flex-col justify-between space-y-3">
+                            <div class="space-y-1.5">
+                                <div class="font-bold text-sm text-slate-900 dark:text-white"><i class="fa-solid fa-file-pdf text-rose-600 mr-1.5"></i>Báo Cáo KQHT — PDF / In Ngay</div>
+                                <p class="text-xs text-slate-600 dark:text-slate-300">Mở bản in khổ A4 theo đúng biểu mẫu để lưu PDF hoặc in ra nộp hồ sơ chủ nhiệm.</p>
+                            </div>
+                            <button onclick="exportAcademicReportPDF()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                                <i class="fa-solid fa-print mr-1.5"></i> Xuất PDF / In Báo Cáo KQHT
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KHỐI CŨ GIỮ NGUYÊN: XUẤT HỒ SƠ & BÁO CÁO TỔNG HỢP LỚP HỌC -->
                 <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
                     <div>
                         <h3 class="text-lg font-bold flex items-center space-x-2">
                             <i class="fa-solid fa-file-export text-emerald-600"></i>
-                            <span>Xuất Hồ Sơ & Báo Cáo Lớp Học (Tiếng Việt Chuẩn In Ấn)</span>
+                            <span>Xuất Hồ Sơ & Báo Cáo Tổng Hợp Lớp Học (Tiếng Việt Chuẩn In Ấn)</span>
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Toàn bộ dữ liệu được biên soạn và trình bày sẵn bằng tiếng Việt rõ ràng để thầy/cô mở trên Excel, Word hoặc lưu PDF in ra ngay.</p>
                     </div>
@@ -686,7 +797,7 @@
                                 </div>
                                 <h4 class="font-bold text-sm text-slate-900 dark:text-white">Xuất File Excel (.XLSX)</h4>
                                 <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                                    Tổng hợp đầy đủ các bảng tiếng Việt có dấu: <strong>Tổng quan lớp, Danh sách học sinh, Hạnh kiểm tháng, Thi đua tổ, Vinh danh cuối năm & Điểm danh</strong>.
+                                    Tổng hợp đầy đủ các bảng tiếng Việt có dấu: <strong>Tổng quan lớp, Danh sách học sinh, Hạnh kiểm tháng, Thi đua tổ, Vinh danh cuối năm, Nhận xét GVCN & Điểm danh</strong>.
                                 </p>
                             </div>
                             <button onclick="exportExcelVN()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
@@ -726,6 +837,7 @@
             </section>
         </main>
     </div>
+
     <!-- MODAL ADMIN: XEM CHI TIẾT LỚP & CHẾ ĐỘ NỘP KIỂM TRA -->
     <div id="admin-inspect-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl border border-slate-200 dark:border-slate-700 overflow-hidden max-h-[90vh] flex flex-col">
@@ -739,6 +851,7 @@
             </div>
         </div>
     </div>
+
     <!-- MODAL ADMIN: SỬA THÔNG TIN HÀNH CHÍNH GVCN -->
     <div id="admin-edit-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -785,6 +898,7 @@
             </form>
         </div>
     </div>
+
     <!-- MODAL THÊM / SỬA HỌC SINH -->
     <div id="student-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -845,6 +959,7 @@
             </form>
         </div>
     </div>
+
     <!-- MODAL NHẬP ĐIỂM THI ĐUA TUẦN -->
     <div id="week-points-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -859,6 +974,7 @@
             </div>
         </div>
     </div>
+
     <!-- MODAL VINH DANH -->
     <div id="honor-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -891,6 +1007,7 @@
             </form>
         </div>
     </div>
+
     <!-- MODAL TỔNG KẾT CUỐI NĂM VINH DANH -->
     <div id="yearend-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl border border-slate-200 dark:border-slate-700 overflow-hidden max-h-[90vh] flex flex-col">
@@ -905,15 +1022,16 @@
             </div>
         </div>
     </div>
+
     <!-- TOAST -->
     <div id="toast" class="fixed bottom-5 right-5 z-[70] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300">
         <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i>
         <span id="toast-text">Đã lưu</span>
     </div>
+
     <script>
         // =========================================================================
         // CẤU HÌNH ĐÁM MÂY FIREBASE REALTIME DATABASE (ĐỒNG BỘ MỌI THIẾT BỊ)
-        // Thay các giá trị bên dưới bằng cấu hình Project Firebase của bạn
         // =========================================================================
         const FIREBASE_CONFIG = {
             apiKey: "",
@@ -948,11 +1066,12 @@
             if (!isCloudConfigured()) return;
             await fetch(`${getCloudBaseUrl()}/${path}.json`, { method: 'DELETE' });
         }
+
         const MAX_ACCOUNTS = 999;
         const MAX_DEVICES_PER_ACCOUNT = 50;
         const REGISTRY_KEY = 'gvcn_system_accounts_registry_v1';
         const DEVICE_ID_KEY = 'gvcn_browser_device_id_v1';
-        // Tài khoản và mật khẩu Admin văn bản thuần lưu trực tiếp ngay trong mã nguồn
+
         const ADMIN_ACCOUNT = {
             username: 'ADMIN',
             password: 'Admin@nnc2011'
@@ -963,6 +1082,7 @@
                 password: String(ADMIN_ACCOUNT.password || '')
             };
         }
+
         async function hashPasswordSHA256(plain) {
             const text = String(plain || '');
             if (window.crypto && window.crypto.subtle) {
@@ -984,12 +1104,16 @@
             }
             return storedAcc.password === inputPlain;
         }
+
         const MONTHS = ['Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12', 'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5'];
+        const REPORT_PERIODS = [...MONTHS, 'Học kỳ I', 'Học kỳ II', 'Cả năm'];
+
         let currentAccount = null;
         let pendingVerifyAccountId = null;
         let pendingVerifyDeviceId = null;
         let isAdminMode = false;
         let isAdminImpersonating = false;
+
         let classData = {
             _updatedAt: 0,
             meta: {
@@ -1012,11 +1136,12 @@
             weeklyPoints: {},
             conducts: {},
             attendance: {},
-            honors: {}
+            honors: {},
+            teacherRemarks: {}
         };
 
         // =========================================================================
-        // HỢP NHẤT DỮ LIỆU ĐA THIẾT BỊ (CHỐNG GHI ĐÈ MẤT THÔNG TIN KHI NHẬP CÙNG LÚC)
+        // HỢP NHẤT DỮ LIỆU ĐA THIẾT BỊ (CHỐNG GHI ĐÈ & BẢO TOÀN THU HỒI THIẾT BỊ)
         // =========================================================================
         function normalizeMonthHonorsList(rawVal, monthFallback = '') {
             if (!rawVal) return [];
@@ -1046,6 +1171,7 @@
         function getHonorsForMonth(honorsObj, month) {
             return normalizeMonthHonorsList(honorsObj?.[month], month).map(item => ({ ...item, month }));
         }
+
         function mergeAccountRecords(localList, remoteList) {
             const map = new Map();
             const putAcc = (raw) => {
@@ -1057,19 +1183,55 @@
                     map.set(acc.id, acc);
                     return;
                 }
+                // Hợp nhất revokedDevices trước để biết thiết bị nào bị thu hồi mới nhất
+                const revMap = new Map();
+                (prev.revokedDevices || []).forEach(r => {
+                    if (r && r.deviceId) revMap.set(r.deviceId, r);
+                });
+                (acc.revokedDevices || []).forEach(r => {
+                    if (!r || !r.deviceId) return;
+                    const exist = revMap.get(r.deviceId);
+                    if (!exist || Number(r.revokedAtTs || 0) >= Number(exist.revokedAtTs || 0)) {
+                        revMap.set(r.deviceId, r);
+                    }
+                });
+
                 const newer = acc._updatedAt >= prev._updatedAt ? acc : prev;
                 const older = acc._updatedAt >= prev._updatedAt ? prev : acc;
+
                 const appMap = new Map();
-                (older.approvedDevices || []).forEach(d => { if (d && d.deviceId) appMap.set(d.deviceId, d); });
-                (newer.approvedDevices || []).forEach(d => { if (d && d.deviceId) appMap.set(d.deviceId, d); });
+                (older.approvedDevices || []).forEach(d => {
+                    if (!d || !d.deviceId) return;
+                    const rev = revMap.get(d.deviceId);
+                    const appTs = Number(d.approvedAtTs || 0);
+                    if (rev && Number(rev.revokedAtTs || 0) >= appTs) return;
+                    appMap.set(d.deviceId, d);
+                });
+                (newer.approvedDevices || []).forEach(d => {
+                    if (!d || !d.deviceId) return;
+                    const rev = revMap.get(d.deviceId);
+                    const appTs = Number(d.approvedAtTs || 0);
+                    if (rev && Number(rev.revokedAtTs || 0) >= appTs) {
+                        appMap.delete(d.deviceId);
+                        return;
+                    }
+                    appMap.set(d.deviceId, d);
+                });
+
                 const penMap = new Map();
-                (older.pendingDevices || []).forEach(p => { if (p && p.deviceId && !appMap.has(p.deviceId)) penMap.set(p.deviceId, p); });
-                (newer.pendingDevices || []).forEach(p => { if (p && p.deviceId && !appMap.has(p.deviceId)) penMap.set(p.deviceId, p); });
+                (older.pendingDevices || []).forEach(p => {
+                    if (p && p.deviceId && !appMap.has(p.deviceId)) penMap.set(p.deviceId, p);
+                });
+                (newer.pendingDevices || []).forEach(p => {
+                    if (p && p.deviceId && !appMap.has(p.deviceId)) penMap.set(p.deviceId, p);
+                });
+
                 map.set(acc.id, {
                     ...older,
                     ...newer,
                     approvedDevices: Array.from(appMap.values()).slice(0, MAX_DEVICES_PER_ACCOUNT),
                     pendingDevices: Array.from(penMap.values()),
+                    revokedDevices: Array.from(revMap.values()),
                     _updatedAt: Math.max(older._updatedAt || 0, newer._updatedAt || 0)
                 });
             };
@@ -1081,15 +1243,12 @@
         function mergeVaultData(baseVault, incomingVault) {
             const a = baseVault && typeof baseVault === 'object' ? baseVault : {};
             const b = incomingVault && typeof incomingVault === 'object' ? incomingVault : {};
-
-            // Hợp nhất danh sách học sinh + tombstone xóa mềm để không bị hồi sinh khi đồng bộ
             const deletedStudents = { ...(a._deletedStudents || {}), ...(b._deletedStudents || {}) };
             Object.keys(deletedStudents).forEach(sid => {
                 const tsA = Number(a._deletedStudents?.[sid] || 0);
                 const tsB = Number(b._deletedStudents?.[sid] || 0);
                 deletedStudents[sid] = Math.max(tsA, tsB);
             });
-
             const stMap = new Map();
             const addStudents = (arr) => {
                 (Array.isArray(arr) ? arr : []).forEach(st => {
@@ -1106,7 +1265,6 @@
             addStudents(a.students);
             addStudents(b.students);
 
-            // Hợp nhất meta theo thời gian cập nhật
             const metaA = a.meta || {};
             const metaB = b.meta || {};
             const metaTsA = Number(metaA._updatedAt || a._updatedAt || 0);
@@ -1117,7 +1275,6 @@
                 _updatedAt: Math.max(metaTsA, metaTsB)
             };
 
-            // Hợp nhất điểm thi đua theo từng tuần dựa trên _updatedAt của tuần đó
             const mergedWeekly = { ...(a.weeklyPoints || {}) };
             Object.entries(b.weeklyPoints || {}).forEach(([wk, wB]) => {
                 if (!wB || typeof wB !== 'object') return;
@@ -1131,7 +1288,6 @@
                 }
             });
 
-            // Hợp nhất hạnh kiểm theo từng ô (tháng -> học sinh) dựa trên _updatedAt
             const mergedConducts = {};
             const allConductMonths = new Set([...Object.keys(a.conducts || {}), ...Object.keys(b.conducts || {})]);
             allConductMonths.forEach(mo => {
@@ -1152,7 +1308,6 @@
                 mergedConducts[mo] = outMo;
             });
 
-            // Hợp nhất điểm danh theo từng ô (ngày -> học sinh) hỗ trợ cả format cũ (string) và format mới ({status, _updatedAt})
             const normalizeAttCell = (val) => {
                 if (val && typeof val === 'object') return { status: val.status || 'Có mặt', _updatedAt: Number(val._updatedAt || 0) };
                 return { status: String(val || 'Có mặt'), _updatedAt: 0 };
@@ -1178,7 +1333,6 @@
                 mergedAttendance[dt] = outDt;
             });
 
-            // Hợp nhất vinh danh theo từng bản ghi trong tháng + tombstone xóa mềm
             const deletedHonors = { ...(a._deletedHonors || {}), ...(b._deletedHonors || {}) };
             Object.keys(deletedHonors).forEach(k => {
                 deletedHonors[k] = Math.max(Number(a._deletedHonors?.[k] || 0), Number(b._deletedHonors?.[k] || 0));
@@ -1209,6 +1363,27 @@
                 }
             });
 
+            // Hợp nhất nhận xét GVCN theo từng kỳ và học sinh dựa trên _updatedAt
+            const mergedRemarks = {};
+            const allRemarkPeriods = new Set([...Object.keys(a.teacherRemarks || {}), ...Object.keys(b.teacherRemarks || {})]);
+            allRemarkPeriods.forEach(per => {
+                const pA = (a.teacherRemarks && a.teacherRemarks[per]) || {};
+                const pB = (b.teacherRemarks && b.teacherRemarks[per]) || {};
+                const outPer = { ...pA };
+                Object.entries(pB).forEach(([sid, recB]) => {
+                    if (!recB || typeof recB !== 'object') return;
+                    const recA = outPer[sid];
+                    if (!recA || typeof recA !== 'object') {
+                        outPer[sid] = { ...recB };
+                    } else {
+                        const tsA = Number(recA._updatedAt || 0);
+                        const tsB = Number(recB._updatedAt || 0);
+                        outPer[sid] = tsB >= tsA ? { ...recB } : { ...recA };
+                    }
+                });
+                mergedRemarks[per] = outPer;
+            });
+
             return {
                 ...a,
                 ...b,
@@ -1221,6 +1396,7 @@
                 attendance: mergedAttendance,
                 honors: mergedHonors,
                 _deletedHonors: deletedHonors,
+                teacherRemarks: mergedRemarks,
                 _updatedAt: Math.max(Number(a._updatedAt || 0), Number(b._updatedAt || 0), mergedMeta._updatedAt || 0)
             };
         }
@@ -1349,6 +1525,7 @@
         function ensureDeviceFields(acc) {
             if (!Array.isArray(acc.approvedDevices)) acc.approvedDevices = [];
             if (!Array.isArray(acc.pendingDevices)) acc.pendingDevices = [];
+            if (!Array.isArray(acc.revokedDevices)) acc.revokedDevices = [];
             return acc;
         }
         function getAccountsRegistry() {
@@ -1376,6 +1553,22 @@
                 });
             }
         }
+        async function saveAccountsRegistryImmediate(list) {
+            const stamped = (Array.isArray(list) ? list : []).map(item => ({
+                ...ensureDeviceFields(item),
+                _updatedAt: Number(item._updatedAt || 0) || Date.now()
+            }));
+            localStorage.setItem(REGISTRY_KEY, JSON.stringify(stamped));
+            if (isCloudConfigured()) {
+                await enqueueCloudTask('registry', async () => {
+                    const remote = await cloudRead('gvcn_system/registry').catch(() => null);
+                    const merged = mergeAccountRecords(stamped, remote);
+                    localStorage.setItem(REGISTRY_KEY, JSON.stringify(merged));
+                    await cloudWrite('gvcn_system/registry', merged);
+                });
+            }
+        }
+
         function switchAuthPage(page) {
             const isLogin = page === 'login';
             document.getElementById('page-login').classList.toggle('hidden', !isLogin);
@@ -1403,6 +1596,7 @@
         function normalizePhone(p) {
             return (p || '').replace(/\s+/g, '').trim();
         }
+
         async function handleRegisterSubmit(e) {
             e.preventDefault();
             const errBox = document.getElementById('register-error');
@@ -1450,12 +1644,14 @@
                 approvedDevices: [{
                     deviceId,
                     deviceName: getCurrentDeviceLabel() + ' (Thiết bị khởi tạo)',
-                    approvedAt: new Date().toLocaleString('vi-VN')
+                    approvedAt: new Date().toLocaleString('vi-VN'),
+                    approvedAtTs: nowTs
                 }],
-                pendingDevices: []
+                pendingDevices: [],
+                revokedDevices: []
             };
             registry.push(newAccount);
-            saveAccountsRegistry(registry);
+            await saveAccountsRegistryImmediate(registry);
             classData = {
                 _updatedAt: nowTs,
                 meta: {
@@ -1474,7 +1670,8 @@
                 weeklyPoints: {},
                 conducts: {},
                 attendance: {},
-                honors: {}
+                honors: {},
+                teacherRemarks: {}
             };
             isAdminMode = false;
             isAdminImpersonating = false;
@@ -1484,6 +1681,7 @@
             enterMainApp();
             showToast('Tạo tài khoản GVCN thành công (Thiết bị 1/50)!');
         }
+
         async function handleLoginSubmit(e) {
             e.preventDefault();
             const errBox = document.getElementById('login-error');
@@ -1534,7 +1732,10 @@
             }
             const matched = ensureDeviceFields(registry[accIdx]);
             const deviceId = getCurrentDeviceId();
-            const isApproved = matched.approvedDevices.some(d => d.deviceId === deviceId);
+            const revInfo = matched.revokedDevices.find(r => r && r.deviceId === deviceId);
+            const appDevice = matched.approvedDevices.find(d => d.deviceId === deviceId);
+            const isApproved = Boolean(appDevice && (!revInfo || Number(revInfo.revokedAtTs || 0) < Number(appDevice.approvedAtTs || 0)));
+
             if (isApproved) {
                 isAdminMode = false;
                 isAdminImpersonating = false;
@@ -1555,21 +1756,24 @@
                     deviceId,
                     deviceName: getCurrentDeviceLabel(),
                     code: generateSixDigitCode(),
-                    requestedAt: new Date().toLocaleString('vi-VN')
+                    requestedAt: new Date().toLocaleString('vi-VN'),
+                    wasRevoked: Boolean(revInfo)
                 };
                 matched.pendingDevices.push(pendingItem);
                 matched._updatedAt = Date.now();
                 registry[accIdx] = matched;
-                saveAccountsRegistry(registry);
+                await saveAccountsRegistryImmediate(registry);
             }
-            openDeviceVerifyModal(matched, pendingItem.deviceId);
+            openDeviceVerifyModal(matched, pendingItem.deviceId, Boolean(revInfo || pendingItem.wasRevoked));
         }
-        function openDeviceVerifyModal(acc, deviceId) {
+
+        function openDeviceVerifyModal(acc, deviceId, wasRevoked = false) {
             pendingVerifyAccountId = acc.id;
             pendingVerifyDeviceId = deviceId;
             document.getElementById('dv-account-name').textContent = `${acc.teacherName} (Lớp ${acc.className})`;
             document.getElementById('dv-device-count').textContent = `${acc.approvedDevices.length} / ${MAX_DEVICES_PER_ACCOUNT}`;
             document.getElementById('dv-device-id').textContent = deviceId;
+            document.getElementById('dv-revoked-notice').classList.toggle('hidden', !wasRevoked);
             document.getElementById('dv-code-input').value = '';
             document.getElementById('dv-error').classList.add('hidden');
             document.getElementById('device-verify-modal').classList.remove('hidden');
@@ -1579,6 +1783,29 @@
             pendingVerifyAccountId = null;
             pendingVerifyDeviceId = null;
         }
+        async function refreshPendingVerificationFromCloud() {
+            if (!pendingVerifyAccountId || !pendingVerifyDeviceId) return;
+            if (isCloudConfigured()) await syncFromCloud(false);
+            const acc = getAccountsRegistry().find(a => a.id === pendingVerifyAccountId);
+            if (!acc) return;
+            ensureDeviceFields(acc);
+            const devId = pendingVerifyDeviceId;
+            const revInfo = acc.revokedDevices.find(r => r && r.deviceId === devId);
+            const appDevice = acc.approvedDevices.find(d => d.deviceId === devId);
+            if (appDevice && (!revInfo || Number(revInfo.revokedAtTs || 0) < Number(appDevice.approvedAtTs || 0))) {
+                closeDeviceVerifyModal();
+                isAdminMode = false;
+                isAdminImpersonating = false;
+                currentAccount = acc;
+                loadAccountVault();
+                enterMainApp();
+                showToast('Thiết bị đã được Admin phê duyệt!');
+                return;
+            }
+            document.getElementById('dv-device-count').textContent = `${acc.approvedDevices.length} / ${MAX_DEVICES_PER_ACCOUNT}`;
+            showToast('Đã đồng bộ trạng thái mã xác nhận mới nhất từ Admin!');
+        }
+
         async function submitDeviceVerificationCode(e) {
             e.preventDefault();
             const errBox = document.getElementById('dv-error');
@@ -1605,20 +1832,23 @@
                 return;
             }
             const pendingItem = acc.pendingDevices[pendingIdx];
-            if (pendingItem.code !== inputCode) {
+            if (String(pendingItem.code || '').trim() !== inputCode) {
                 errBox.textContent = 'Mã xác nhận không chính xác! Vui lòng kiểm tra lại mã do Admin cấp.';
                 errBox.classList.remove('hidden');
                 return;
             }
+            const nowTs = Date.now();
             acc.pendingDevices.splice(pendingIdx, 1);
+            acc.approvedDevices = acc.approvedDevices.filter(d => d.deviceId !== pendingItem.deviceId);
             acc.approvedDevices.push({
                 deviceId: pendingItem.deviceId,
                 deviceName: pendingItem.deviceName,
-                approvedAt: new Date().toLocaleString('vi-VN')
+                approvedAt: new Date().toLocaleString('vi-VN'),
+                approvedAtTs: nowTs
             });
-            acc._updatedAt = Date.now();
+            acc._updatedAt = nowTs;
             registry[accIdx] = acc;
-            saveAccountsRegistry(registry);
+            await saveAccountsRegistryImmediate(registry);
             closeDeviceVerifyModal();
             isAdminMode = false;
             isAdminImpersonating = false;
@@ -1627,6 +1857,7 @@
             enterMainApp();
             showToast(`Xác nhận thiết bị thành công (${acc.approvedDevices.length}/${MAX_DEVICES_PER_ACCOUNT} thiết bị)!`);
         }
+
         function openAdminPanel() {
             isAdminMode = true;
             isAdminImpersonating = false;
@@ -1676,7 +1907,8 @@
                     conducts: parsed.conducts || {},
                     attendance: parsed.attendance || {},
                     honors: parsed.honors || {},
-                    _deletedHonors: parsed._deletedHonors || {}
+                    _deletedHonors: parsed._deletedHonors || {},
+                    teacherRemarks: parsed.teacherRemarks || {}
                 };
             } else {
                 classData = {
@@ -1697,7 +1929,8 @@
                     weeklyPoints: {},
                     conducts: {},
                     attendance: {},
-                    honors: {}
+                    honors: {},
+                    teacherRemarks: {}
                 };
             }
         }
@@ -1725,6 +1958,7 @@
                 });
             }
         }
+
         function enterMainApp() {
             document.getElementById('auth-screen').classList.add('hidden');
             document.getElementById('admin-panel').classList.add('hidden');
@@ -1749,8 +1983,9 @@
             document.getElementById('login-password').value = '';
             switchAuthPage('login');
         }
+
         // =========================================================================
-        // QUẢN TRỊ VIÊN (ADMIN): QUẢN LÝ THIẾT BỊ, MÃ XÁC NHẬN, NỘP KIỂM TRA & EXCEL
+        // QUẢN TRỊ VIÊN (ADMIN): QUẢN LÝ THIẾT BỊ, MÃ XÁC NHẬN, THU HỒI THIẾT BỊ
         // =========================================================================
         function getStudentCountFromVault(accountId) {
             const parsed = parseVault(accountId);
@@ -1821,6 +2056,7 @@
                 `;
             }).join('');
         }
+
         function openAdminDevicesModal(accountId) {
             const acc = getAccountsRegistry().find(a => a.id === accountId);
             if (!acc) return;
@@ -1834,7 +2070,10 @@
                 ? acc.pendingDevices.map(p => `
                     <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-1">
-                            <div class="font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-desktop text-amber-600 mr-1"></i> ${esc(p.deviceName)}</div>
+                            <div class="font-bold text-slate-900 dark:text-white">
+                                <i class="fa-solid fa-desktop text-amber-600 mr-1"></i> ${esc(p.deviceName)}
+                                ${p.wasRevoked ? '<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-700 font-bold">Từng bị thu hồi</span>' : ''}
+                            </div>
                             <div class="text-[11px] text-slate-500">ID: <code class="font-mono font-bold">${esc(p.deviceId)}</code> • Gửi lúc: ${esc(p.requestedAt)}</div>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
@@ -1855,6 +2094,7 @@
                     </div>
                 `).join('')
                 : `<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 text-center text-slate-400">Hiện không có thiết bị mới nào đang chờ cấp mã xác nhận.</div>`;
+
             const approvedHTML = acc.approvedDevices.length
                 ? acc.approvedDevices.map((d, idx) => `
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
@@ -1870,6 +2110,33 @@
                     </tr>
                 `).join('')
                 : `<tr><td colspan="5" class="p-4 text-center text-slate-400">Chưa có thiết bị nào được kích hoạt.</td></tr>`;
+
+            const revokedHTML = acc.revokedDevices.length
+                ? `<div class="space-y-2">
+                    <h5 class="font-bold text-rose-600 uppercase text-[11px]"><i class="fa-solid fa-ban mr-1"></i>3. Lịch sử thiết bị đã thu hồi quyền (${acc.revokedDevices.length})</h5>
+                    <div class="border border-rose-200 dark:border-rose-800/60 rounded-xl overflow-hidden max-h-40 overflow-y-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-rose-50 dark:bg-rose-950/30 text-[11px]">
+                                <tr>
+                                    <th class="p-2">Thiết bị</th>
+                                    <th class="p-2">Mã thiết bị</th>
+                                    <th class="p-2">Thời điểm thu hồi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-rose-100 dark:divide-slate-800">
+                                ${acc.revokedDevices.map(r => `
+                                    <tr>
+                                        <td class="p-2 font-medium">${esc(r.deviceName || 'Thiết bị')}</td>
+                                        <td class="p-2 font-mono text-[11px]">${esc(r.deviceId)}</td>
+                                        <td class="p-2 text-[11px] text-slate-500">${esc(r.revokedAt || '---')}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`
+                : '';
+
             document.getElementById('admin-devices-body').innerHTML = `
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between">
@@ -1896,13 +2163,16 @@
                         </table>
                     </div>
                 </div>
+                ${revokedHTML}
             `;
             document.getElementById('admin-devices-modal').classList.remove('hidden');
         }
         function closeAdminDevicesModal() {
             document.getElementById('admin-devices-modal').classList.add('hidden');
         }
-        function adminCreateTestDeviceRequest(accountId) {
+
+        async function adminCreateTestDeviceRequest(accountId) {
+            if (isCloudConfigured()) await syncFromCloud(false);
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
@@ -1919,12 +2189,14 @@
                 requestedAt: new Date().toLocaleString('vi-VN')
             });
             acc._updatedAt = Date.now();
-            saveAccountsRegistry(registry);
+            await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
             showToast('Đã tạo yêu cầu thiết bị mới & sinh mã xác nhận!');
         }
-        function adminApproveDeviceDirectly(accountId, deviceId) {
+
+        async function adminApproveDeviceDirectly(accountId, deviceId) {
+            if (isCloudConfigured()) await syncFromCloud(false);
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
@@ -1935,19 +2207,24 @@
             }
             const idx = acc.pendingDevices.findIndex(p => p.deviceId === deviceId);
             if (idx === -1) return;
+            const nowTs = Date.now();
             const item = acc.pendingDevices.splice(idx, 1)[0];
+            acc.approvedDevices = acc.approvedDevices.filter(d => d.deviceId !== item.deviceId);
             acc.approvedDevices.push({
                 deviceId: item.deviceId,
                 deviceName: item.deviceName,
-                approvedAt: new Date().toLocaleString('vi-VN')
+                approvedAt: new Date().toLocaleString('vi-VN'),
+                approvedAtTs: nowTs
             });
-            acc._updatedAt = Date.now();
-            saveAccountsRegistry(registry);
+            acc._updatedAt = nowTs;
+            await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
             showToast(`Đã cấp quyền truy cập cho thiết bị ${item.deviceId}!`);
         }
-        function adminRegenerateDeviceCode(accountId, deviceId) {
+
+        async function adminRegenerateDeviceCode(accountId, deviceId) {
+            if (isCloudConfigured()) await syncFromCloud(false);
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
@@ -1956,33 +2233,57 @@
             item.code = generateSixDigitCode();
             item.requestedAt = new Date().toLocaleString('vi-VN');
             acc._updatedAt = Date.now();
-            saveAccountsRegistry(registry);
+            await saveAccountsRegistryImmediate(registry);
             openAdminDevicesModal(accountId);
             showToast(`Đã tạo mã xác nhận mới: ${item.code}`);
         }
-        function adminRejectPendingDevice(accountId, deviceId) {
+
+        async function adminRejectPendingDevice(accountId, deviceId) {
+            if (isCloudConfigured()) await syncFromCloud(false);
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
             acc.pendingDevices = (acc.pendingDevices || []).filter(p => p.deviceId !== deviceId);
             acc._updatedAt = Date.now();
-            saveAccountsRegistry(registry);
+            await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
             showToast('Đã hủy yêu cầu thiết bị!');
         }
-        function adminRevokeApprovedDevice(accountId, deviceId) {
-            if (!confirm(`Thu hồi quyền truy cập của thiết bị "${deviceId}"? Thiết bị này sẽ phải xin mã xác nhận lại khi đăng nhập.`)) return;
+
+        async function adminRevokeApprovedDevice(accountId, deviceId) {
+            if (!confirm(`Thu hồi quyền truy cập của thiết bị "${deviceId}"? Thiết bị này sẽ phải nhập mã xác nhận mới do Admin cấp khi đăng nhập lại.`)) return;
+            if (isCloudConfigured()) await syncFromCloud(false);
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
-            acc.approvedDevices = (acc.approvedDevices || []).filter(d => d.deviceId !== deviceId);
-            acc._updatedAt = Date.now();
-            saveAccountsRegistry(registry);
+            ensureDeviceFields(acc);
+            const nowTs = Date.now();
+            const revokedTarget = acc.approvedDevices.find(d => d.deviceId === deviceId);
+            acc.approvedDevices = acc.approvedDevices.filter(d => d.deviceId !== deviceId);
+            acc.pendingDevices = acc.pendingDevices.filter(p => p.deviceId !== deviceId);
+            acc.revokedDevices = acc.revokedDevices.filter(r => r.deviceId !== deviceId);
+            acc.revokedDevices.push({
+                deviceId,
+                deviceName: revokedTarget?.deviceName || 'Thiết bị đã thu hồi',
+                revokedAt: new Date().toLocaleString('vi-VN'),
+                revokedAtTs: nowTs
+            });
+            // Tạo sẵn yêu cầu kèm mã xác nhận mới để Admin thấy ngay mã cấp lại nếu thiết bị cần xác nhận
+            acc.pendingDevices.push({
+                deviceId,
+                deviceName: revokedTarget?.deviceName || 'Thiết bị đã thu hồi',
+                code: generateSixDigitCode(),
+                requestedAt: new Date().toLocaleString('vi-VN'),
+                wasRevoked: true
+            });
+            acc._updatedAt = nowTs;
+            await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
-            showToast(`Đã thu hồi quyền của thiết bị ${deviceId}`);
+            showToast(`Đã thu hồi quyền thiết bị ${deviceId} và cấp mã xác nhận mới!`);
         }
+
         function openAdminInspectModal(accountId) {
             const acc = getAccountsRegistry().find(a => a.id === accountId);
             if (!acc) return;
@@ -2080,7 +2381,8 @@
                 weeklyPoints: {},
                 conducts: {},
                 attendance: {},
-                honors: {}
+                honors: {},
+                teacherRemarks: {}
             };
             existing.inspection = { status, note, checkedAt };
             existing._updatedAt = nowTs;
@@ -2101,6 +2403,7 @@
             openAdminInspectModal(accountId);
             showToast('Đã lưu trạng thái nộp kiểm tra!');
         }
+
         function openAdminEditModal(accountId) {
             const acc = getAccountsRegistry().find(a => a.id === accountId);
             if (!acc) return;
@@ -2156,6 +2459,7 @@
             renderAdminDashboard();
             showToast(`Đã cập nhật thông tin hành chính cho GVCN ${teacherName}`);
         }
+
         function adminImpersonateAccount(accountId) {
             const acc = getAccountsRegistry().find(a => a.id === accountId);
             if (!acc) return;
@@ -2188,13 +2492,11 @@
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
             const msg = `Reset & xóa tài khoản của GVCN "${acc.teacherName}"?
-
 Các thông tin sau sẽ được giải phóng để đăng ký lại:
 - SĐT: ${acc.phone}
 - Tên GVCN: ${acc.teacherName}
 - Lớp: ${acc.className}
 - Đơn vị: ${acc.unit}
-
 Toàn bộ dữ liệu lớp và thiết bị thuộc tài khoản này cũng sẽ bị xóa vĩnh viễn.`;
             if (!confirm(msg)) return;
             const nextReg = registry.filter(a => a.id !== accountId);
@@ -2214,7 +2516,6 @@ Toàn bộ dữ liệu lớp và thiết bị thuộc tài khoản này cũng s�
                 return;
             }
             const confirmText = prompt(`CẢNH BÁO: Thao tác này sẽ xóa toàn bộ ${registry.length} tài khoản GVCN và mọi dữ liệu lớp đã nhập để đăng ký lại từ đầu.
-
 Nhập chữ RESET để xác nhận:`);
             if (confirmText !== 'RESET') {
                 if (confirmText !== null) alert('Bạn chưa nhập đúng chữ RESET. Đã hủy thao tác.');
@@ -2288,6 +2589,7 @@ Nhập chữ RESET để xác nhận:`);
             reader.readAsText(file, 'UTF-8');
             e.target.value = '';
         }
+
         function buildWorkbookForVault(acc, vault) {
             const wb = XLSX.utils.book_new();
             const meta = (vault && vault.meta) || acc;
@@ -2312,6 +2614,7 @@ Nhập chữ RESET để xác nhận:`);
             ]);
             wsOverview['!cols'] = [{ wch: 28 }, { wch: 40 }];
             XLSX.utils.book_append_sheet(wb, wsOverview, 'Tong_Quan');
+
             const wsStudents = XLSX.utils.aoa_to_sheet([
                 ['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Dân tộc', 'Tổ', 'ĐTB', 'Học lực'],
                 ...(students.length ? students.map((s, i) => [
@@ -2320,6 +2623,7 @@ Nhập chữ RESET để xác nhận:`);
             ]);
             wsStudents['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 12 }, { wch: 15 }, { wch: 14 }, { wch: 12 }, { wch: 10 }, { wch: 18 }];
             XLSX.utils.book_append_sheet(wb, wsStudents, 'Danh_Sach_HS');
+
             const groupCount = Math.max(1, Math.min(15, parseInt(meta.groupCount) || 5));
             const groups = Array.from({ length: groupCount }, (_, i) => `Tổ ${i + 1}`);
             const allWeeks = Array.from({ length: 35 }, (_, i) => `Tuần ${i + 1}`);
@@ -2337,6 +2641,7 @@ Nhập chữ RESET để xác nhận:`);
             const wsRanking = XLSX.utils.aoa_to_sheet([rankingHeader, ...rankingRows]);
             wsRanking['!cols'] = [{ wch: 12 }, ...groups.map(() => ({ wch: 12 })), { wch: 22 }];
             XLSX.utils.book_append_sheet(wb, wsRanking, 'Thi_Dua_To');
+
             const conducts = vault?.conducts || {};
             const conductHeader = ['STT', 'Họ và tên', 'Tổ'];
             MONTHS.forEach(mo => {
@@ -2355,6 +2660,7 @@ Nhập chữ RESET để xác nhận:`);
             const wsConduct = XLSX.utils.aoa_to_sheet([conductHeader, ...conductRows]);
             wsConduct['!cols'] = [{ wch: 6 }, { wch: 26 }, { wch: 10 }, ...MONTHS.flatMap(() => [{ wch: 14 }, { wch: 16 }])];
             XLSX.utils.book_append_sheet(wb, wsConduct, 'Hanh_Kiem_Nam');
+
             const honors = getAllHonorEntries(vault?.honors).map(h => {
                 const st = students.find(s => s.id === h.studentId);
                 return [h.month, st ? st.name : '', st ? st.group : '', h.title || '', h.desc || '', h.updatedAt || ''];
@@ -2365,6 +2671,24 @@ Nhập chữ RESET để xác nhận:`);
             ]);
             wsHonors['!cols'] = [{ wch: 12 }, { wch: 26 }, { wch: 10 }, { wch: 28 }, { wch: 36 }, { wch: 16 }];
             XLSX.utils.book_append_sheet(wb, wsHonors, 'Vinh_Danh');
+
+            const remarksMap = vault?.teacherRemarks || {};
+            const remarkRows = [];
+            REPORT_PERIODS.forEach(per => {
+                const pObj = remarksMap[per] || {};
+                students.forEach((s, idx) => {
+                    const rec = pObj[s.id];
+                    if (rec && (rec.violation || rec.remark)) {
+                        remarkRows.push([idx + 1, per, s.name || '', s.group || '', rec.violation || '', rec.remark || '']);
+                    }
+                });
+            });
+            const wsRemarks = XLSX.utils.aoa_to_sheet([
+                ['STT', 'Kỳ / Tháng', 'Họ và tên', 'Tổ', 'Vi phạm', 'Nhận xét của GVCN'],
+                ...(remarkRows.length ? remarkRows : [['', '', 'Chưa có nhận xét nào', '', '', '']])
+            ]);
+            wsRemarks['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 26 }, { wch: 10 }, { wch: 28 }, { wch: 42 }];
+            XLSX.utils.book_append_sheet(wb, wsRemarks, 'Nhan_Xet_GVCN');
 
             const attendanceMap = vault?.attendance || {};
             const attDates = Object.keys(attendanceMap).sort();
@@ -2469,6 +2793,7 @@ Nhập chữ RESET để xác nhận:`);
             XLSX.writeFile(wb, `Toan_Bo_He_Thong_GVCN_${new Date().toISOString().slice(0, 10)}.xlsx`);
             showToast(`Đã xuất file Excel toàn bộ ${registry.length} lớp!`);
         }
+
         // =========================================================================
         // CÁC CHỨC NĂNG QUẢN LÝ LỚP CỦA GVCN
         // =========================================================================
@@ -2479,6 +2804,9 @@ Nhập chữ RESET để xác nhận:`);
             document.getElementById('conduct-month-select').innerHTML = monthOpts;
             document.getElementById('honor-month-select').innerHTML = monthOpts;
             document.getElementById('hm-month').innerHTML = monthOpts;
+            const periodOpts = REPORT_PERIODS.map(p => `<option value="${p}">${p}</option>`).join('');
+            document.getElementById('remark-period-select').innerHTML = periodOpts;
+            document.getElementById('report-period-select').innerHTML = periodOpts;
         }
         function getGroupNames() {
             const count = Math.max(1, Math.min(15, parseInt(classData.meta.groupCount) || 5));
@@ -2510,7 +2838,6 @@ Nhập chữ RESET để xác nhận:`);
             classData.meta.groupCount = Math.max(1, Math.min(15, parseInt(document.getElementById('meta-group-count').value) || 5));
             classData.meta._updatedAt = nowTs;
             classData._updatedAt = nowTs;
-
             const validGroups = getGroupNames();
             let reassignedCount = 0;
             classData.students = classData.students.map((st, idx) => {
@@ -2520,7 +2847,6 @@ Nhập chữ RESET để xác nhận:`);
                 }
                 return st;
             });
-
             const reg = getAccountsRegistry();
             const idx = reg.findIndex(a => a.id === currentAccount.id);
             if (idx !== -1) {
@@ -2537,15 +2863,16 @@ Nhập chữ RESET để xác nhận:`);
                 showToast('Đã lưu thông tin dữ liệu lớp!');
             }
         }
+
         function switchTab(tab) {
-            const tabs = ['dashboard', 'class-input', 'students', 'ranking', 'conduct', 'attendance', 'honor', 'export'];
+            const tabs = ['dashboard', 'class-input', 'students', 'ranking', 'conduct', 'attendance', 'honor', 'remarks', 'export'];
             tabs.forEach(t => {
                 document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
                 const dBtn = document.getElementById(`tab-btn-${t}`);
                 if (dBtn) {
                     dBtn.className = t === tab
-                        ? 'px-2.5 py-2 rounded-lg text-xs font-bold flex items-center space-x-1.5 bg-sky-50 dark:bg-slate-700 text-sky-600 dark:text-sky-400 transition'
-                        : 'px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition';
+                        ? 'px-2 py-2 rounded-lg text-xs font-bold flex items-center space-x-1 bg-sky-50 dark:bg-slate-700 text-sky-600 dark:text-sky-400 transition'
+                        : 'px-2 py-2 rounded-lg text-xs font-semibold flex items-center space-x-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition';
                 }
                 const mBtn = document.getElementById(`m-tab-${t}`);
                 if (mBtn) {
@@ -2556,6 +2883,7 @@ Nhập chữ RESET để xác nhận:`);
             });
             renderAllViews();
         }
+
         let hasUnsavedAttendance = false;
         function markAttendanceDirty() {
             hasUnsavedAttendance = true;
@@ -2573,7 +2901,13 @@ Nhập chữ RESET để xác nhận:`);
                 renderAttendanceView();
             }
             renderHonorView();
+            const remView = document.getElementById('view-remarks');
+            const isViewingRemarks = remView && !remView.classList.contains('hidden');
+            if (!(isBackgroundSync && isViewingRemarks)) {
+                renderTeacherRemarksView();
+            }
         }
+
         function updateHeaderAndDashboard() {
             const m = classData.meta;
             const currentDevId = getCurrentDeviceId();
@@ -2615,6 +2949,7 @@ Nhập chữ RESET để xác nhận:`);
                 </div>`;
             }).join('');
         }
+
         function parseDelimitedLine(line) {
             const sep = line.includes('\t') ? '\t' : (line.includes(';') && !line.includes(',') ? ';' : ',');
             const out = [];
@@ -2751,6 +3086,7 @@ Nhập chữ RESET để xác nhận:`);
                 alert('Lỗi định dạng dữ liệu: ' + err.message);
             }
         }
+
         function openStudentModal(id = null) {
             syncGroupSelects();
             if (id) {
@@ -2866,6 +3202,7 @@ Nhập chữ RESET để xác nhận:`);
                 </tr>
             `).join('');
         }
+
         function renderRankingView() {
             const week = document.getElementById('ranking-week-select').value;
             const groups = getGroupNames();
@@ -2916,6 +3253,7 @@ Nhập chữ RESET để xác nhận:`);
             renderRankingView();
             showToast(`Đã lưu điểm ${week}`);
         }
+
         function getGroupOrderNumber(groupName) {
             const match = String(groupName || '').match(/(\d+)/);
             return match ? parseInt(match[1], 10) : 999;
@@ -2966,6 +3304,7 @@ Nhập chữ RESET để xác nhận:`);
             renderConductView();
             showToast('Đã cập nhật hạnh kiểm');
         }
+
         function renderAttendanceView() {
             const dateStr = document.getElementById('attendance-date-input').value;
             const tbody = document.getElementById('attendance-tbody');
@@ -3016,6 +3355,7 @@ Nhập chữ RESET để xác nhận:`);
             saveAccountVault();
             showToast(`Đã lưu điểm danh ngày ${dateStr}`);
         }
+
         function openHonorModal(editId = null, targetMonth = null) {
             if (!classData.students.length) {
                 alert('Hãy thêm học sinh trước khi vinh danh!');
@@ -3054,7 +3394,6 @@ Nhập chữ RESET để xác nhận:`);
             if (!classData.honors || typeof classData.honors !== 'object') {
                 classData.honors = {};
             }
-            // Nếu đang sửa và đổi sang tháng khác thì xóa ở tháng cũ trước
             if (editId) {
                 MONTHS.forEach(mo => {
                     if (mo !== month && classData.honors[mo]) {
@@ -3221,6 +3560,104 @@ Nhập chữ RESET để xác nhận:`);
         function closeYearEndSummaryModal() {
             document.getElementById('yearend-modal').classList.add('hidden');
         }
+
+        // =========================================================================
+        // NHẬN XÉT CỦA GIÁO VIÊN CHỦ NHIỆM (TAB MỚI)
+        // =========================================================================
+        function getStudentRemarkRecord(studentId, period) {
+            if (!classData.teacherRemarks || typeof classData.teacherRemarks !== 'object') {
+                classData.teacherRemarks = {};
+            }
+            const cur = classData.teacherRemarks[period]?.[studentId];
+            if (cur && typeof cur === 'object') {
+                return { violation: cur.violation || '', remark: cur.remark || '' };
+            }
+            return { violation: '', remark: '' };
+        }
+
+        function renderTeacherRemarksView() {
+            const period = document.getElementById('remark-period-select')?.value || MONTHS[0];
+            const q = (document.getElementById('remark-search-input')?.value || '').toLowerCase().trim();
+            const tbody = document.getElementById('remarks-tbody');
+            if (!tbody) return;
+            if (!classData.students.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Chưa có học sinh trong danh sách.</td></tr>`;
+                return;
+            }
+            const filtered = classData.students.filter(s => !q || (s.name || '').toLowerCase().includes(q) || (s.group || '').toLowerCase().includes(q));
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Không tìm thấy học sinh phù hợp.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = filtered.map((s, i) => {
+                const rec = getStudentRemarkRecord(s.id, period);
+                return `
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                        <td class="py-2.5 px-3 text-center text-slate-400">${i + 1}</td>
+                        <td class="py-2.5 px-3 font-semibold">${esc(s.name)}</td>
+                        <td class="py-2.5 px-3 font-semibold text-sky-600">${esc(s.group)}</td>
+                        <td class="py-2.5 px-3">
+                            <input type="text" id="rem-viol-${s.id}" value="${esc(rec.violation)}" placeholder="VD: Không (hoặc ghi nội dung vi phạm)"
+                                class="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs">
+                        </td>
+                        <td class="py-2.5 px-3">
+                            <input type="text" id="rem-text-${s.id}" value="${esc(rec.remark)}" placeholder="Nhận xét về học tập, ý thức, rèn luyện..."
+                                class="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs">
+                        </td>
+                        <td class="py-2.5 px-3 text-center">
+                            <button onclick="saveSingleTeacherRemark('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition">
+                                Lưu
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function saveSingleTeacherRemark(studentId) {
+            const period = document.getElementById('remark-period-select').value;
+            const violEl = document.getElementById(`rem-viol-${studentId}`);
+            const textEl = document.getElementById(`rem-text-${studentId}`);
+            if (!violEl || !textEl) return;
+            const nowTs = Date.now();
+            if (!classData.teacherRemarks) classData.teacherRemarks = {};
+            if (!classData.teacherRemarks[period]) classData.teacherRemarks[period] = {};
+            classData.teacherRemarks[period][studentId] = {
+                violation: violEl.value.trim(),
+                remark: textEl.value.trim(),
+                _updatedAt: nowTs
+            };
+            classData._updatedAt = nowTs;
+            saveAccountVault();
+            showToast(`Đã lưu nhận xét (${period})!`);
+        }
+
+        function saveAllTeacherRemarks() {
+            const period = document.getElementById('remark-period-select').value;
+            const nowTs = Date.now();
+            if (!classData.teacherRemarks) classData.teacherRemarks = {};
+            if (!classData.teacherRemarks[period]) classData.teacherRemarks[period] = {};
+            let updatedCount = 0;
+            classData.students.forEach(s => {
+                const violEl = document.getElementById(`rem-viol-${s.id}`);
+                const textEl = document.getElementById(`rem-text-${s.id}`);
+                if (violEl && textEl) {
+                    classData.teacherRemarks[period][s.id] = {
+                        violation: violEl.value.trim(),
+                        remark: textEl.value.trim(),
+                        _updatedAt: nowTs
+                    };
+                    updatedCount++;
+                }
+            });
+            classData._updatedAt = nowTs;
+            saveAccountVault();
+            showToast(`Đã lưu ${updatedCount} nhận xét GVCN (${period})!`);
+        }
+
+        // =========================================================================
+        // XUẤT FILE: BÁO CÁO KẾT QUẢ HỌC TẬP THEO BIỂU MẪU + BÁO CÁO TỔNG HỢP
+        // =========================================================================
         function openExportModal() {
             switchTab('export');
         }
@@ -3234,286 +3671,460 @@ Nhập chữ RESET để xác nhận:`);
             const d = new Date();
             return `Ngày ${String(d.getDate()).padStart(2, '0')} tháng ${String(d.getMonth() + 1).padStart(2, '0')} năm ${d.getFullYear()}`;
         }
-        function exportExcelVN() {
-            if (typeof XLSX === 'undefined') {
-                alert('Đang tải thư viện xuất Excel, vui lòng thử lại sau vài giây!');
-                return;
-            }
-            const wb = buildWorkbookForVault(currentAccount || {}, classData);
-            const m = classData.meta;
-            XLSX.writeFile(wb, `HoSo_Lop_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.xlsx`);
-            showToast('Đã xuất file Excel (.XLSX) tiếng Việt đầy đủ!');
+        function getSchoolYearLabel() {
+            const now = new Date();
+            const yr = now.getFullYear();
+            const mo = now.getMonth() + 1;
+            return mo >= 8 ? `${yr} - ${yr + 1}` : `${yr - 1} - ${yr}`;
         }
-        function buildVietnameseReportHTML() {
+        function getStudentConductForPeriod(studentId, period) {
+            if (MONTHS.includes(period)) {
+                const c = classData.conducts?.[period]?.[studentId];
+                return c ? c.rating : 'Tốt';
+            }
+            const sourceMonths = period === 'Học kỳ I'
+                ? ['Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12']
+                : period === 'Học kỳ II'
+                    ? ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5']
+                    : MONTHS;
+            const found = sourceMonths
+                .map(mo => classData.conducts?.[mo]?.[studentId]?.rating)
+                .filter(Boolean);
+            return found.length ? found[found.length - 1] : 'Tốt';
+        }
+        function getAcademicRankFromGPA(gpaVal, fallbackLabel) {
+            if (fallbackLabel && fallbackLabel !== 'Chưa xếp loại') return fallbackLabel;
+            const g = parseFloat(gpaVal);
+            if (isNaN(g) || g <= 0) return '---';
+            if (g >= 8.0) return 'Giỏi';
+            if (g >= 6.5) return 'Khá';
+            if (g >= 5.0) return 'Đạt';
+            return 'Chưa đạt';
+        }
+        function getRemarkForPeriod(studentId, period) {
+            const direct = classData.teacherRemarks?.[period]?.[studentId];
+            if (direct && (direct.violation || direct.remark)) {
+                return { violation: direct.violation || '', remark: direct.remark || '' };
+            }
+            for (let i = MONTHS.length - 1; i >= 0; i--) {
+                const rec = classData.teacherRemarks?.[MONTHS[i]]?.[studentId];
+                if (rec && (rec.violation || rec.remark)) {
+                    return { violation: rec.violation || '', remark: rec.remark || '' };
+                }
+            }
+            return { violation: '', remark: '' };
+        }
+
+        function buildAcademicReportHTML(period) {
             const m = classData.meta;
-            const total = classData.students.length;
-            const male = classData.students.filter(s => s.gender === 'Nam').length;
-            const female = classData.students.filter(s => s.gender === 'Nữ').length;
-            const gpas = classData.students.map(s => parseFloat(s.gpa)).filter(n => !isNaN(n) && n > 0);
-            const avgGpa = gpas.length ? (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2) : 'Chưa có';
-            const studentRowsHTML = classData.students.length
-                ? classData.students.map((s, i) => `
+            const schoolName = (m.unit || 'TRƯỜNG THPT DƯƠNG QUANG ĐÔNG').toUpperCase();
+            const className = m.className || '10/10';
+            const schoolYear = getSchoolYearLabel();
+            const kqhtRows = classData.students.length
+                ? classData.students.map((s, i) => {
+                    const hanhKiem = getStudentConductForPeriod(s.id, period);
+                    const hocLuc = s.academic && s.academic !== 'Chưa xếp loại' ? s.academic : '---';
+                    const dtb = s.gpa > 0 ? Number(s.gpa).toFixed(1) : '---';
+                    const xl = getAcademicRankFromGPA(s.gpa, s.academic);
+                    return `
+                        <tr>
+                            <td style="text-align:center;">${i + 1}</td>
+                            <td>${esc(s.name)}</td>
+                            <td style="text-align:center;">${esc(hanhKiem)}</td>
+                            <td style="text-align:center;">${esc(hocLuc)}</td>
+                            <td style="text-align:center;">${esc(dtb)}</td>
+                            <td style="text-align:center;">${esc(xl)}</td>
+                        </tr>
+                    `;
+                }).join('')
+                : Array.from({ length: 5 }, (_, idx) => `
                     <tr>
-                        <td style="text-align:center;">${i + 1}</td>
-                        <td><strong>${esc(s.name)}</strong></td>
-                        <td style="text-align:center;">${esc(s.gender)}</td>
-                        <td style="text-align:center;">${esc(s.dob || '---')}</td>
-                        <td style="text-align:center;">${esc(s.ethnicity || 'Kinh')}</td>
-                        <td style="text-align:center;">${esc(s.group)}</td>
-                        <td style="text-align:center;">${s.gpa > 0 ? s.gpa : '---'}</td>
-                        <td style="text-align:center;">${esc(s.academic || 'Chưa xếp loại')}</td>
+                        <td style="text-align:center;">${idx + 1}</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                    </tr>
+                `).join('');
+
+            const violationEntries = [];
+            classData.students.forEach(s => {
+                const rem = getRemarkForPeriod(s.id, period);
+                if (rem.violation || rem.remark) {
+                    violationEntries.push({
+                        violationFlag: rem.violation ? 'Có' : 'Không',
+                        name: s.name,
+                        violationContent: rem.violation || '---',
+                        teacherRemark: rem.remark || ''
+                    });
+                }
+            });
+            const violationRows = violationEntries.length
+                ? violationEntries.map(v => `
+                    <tr>
+                        <td style="text-align:center;">${esc(v.violationFlag)}</td>
+                        <td>${esc(v.name)}</td>
+                        <td>${esc(v.violationContent)}</td>
+                        <td>${esc(v.teacherRemark)}</td>
                     </tr>
                 `).join('')
-                : `<tr><td colspan="8" style="text-align:center;font-style:italic;color:#666;">Chưa có danh sách học sinh.</td></tr>`;
-            const allHonorsReport = getAllHonorEntries(classData.honors);
-            const honorRowsHTML = allHonorsReport.length
-                ? allHonorsReport.map((h, i) => {
-                    const st = classData.students.find(s => s.id === h.studentId);
-                    return `
-                        <tr>
-                            <td style="text-align:center;">${i + 1}</td>
-                            <td style="text-align:center;"><strong>${esc(h.month)}</strong></td>
-                            <td><strong>${st ? esc(st.name) : '---'}</strong></td>
-                            <td style="text-align:center;">${st ? esc(st.group) : '---'}</td>
-                            <td>${esc(h.title)}</td>
-                            <td>${esc(h.desc)}</td>
-                        </tr>
-                    `;
-                }).join('')
-                : `<tr><td colspan="6" style="text-align:center;font-style:italic;color:#666;">Chưa có học sinh được vinh danh trong năm học.</td></tr>`;
-            const groups = getGroupNames();
-            const allWeeks = Array.from({ length: 35 }, (_, i) => `Tuần ${i + 1}`);
-            const recordedWeeks = allWeeks.filter(w => classData.weeklyPoints[w] && Object.keys(classData.weeklyPoints[w]).length > 0);
-            const weeksToShow = recordedWeeks.length ? recordedWeeks : [document.getElementById('ranking-week-select').value || 'Tuần 1'];
-            const rankingHeaderCols = groups.map(g => `<th>${esc(g)}</th>`).join('');
-            const rankingRowsHTML = weeksToShow.map(w => {
-                const wData = classData.weeklyPoints[w] || {};
-                const scores = groups.map(g => wData[g] !== undefined ? Number(wData[g]) : 100);
-                const maxScore = Math.max(...scores);
-                const topGroups = groups.filter((g, idx) => scores[idx] === maxScore).join(', ');
-                return `
+                : Array.from({ length: 5 }, () => `
                     <tr>
-                        <td style="text-align:center;"><strong>${esc(w)}</strong></td>
-                        ${scores.map(sc => `<td style="text-align:center;">${sc} điểm</td>`).join('')}
-                        <td style="text-align:center;"><strong>${esc(topGroups)}</strong></td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
                     </tr>
-                `;
-            }).join('');
-            const conductMonthHeaders = MONTHS.map(mo => `<th style="font-size:9.5pt;">${esc(mo)}</th>`).join('');
-            const conductRowsHTML = classData.students.length
-                ? classData.students.map((s, i) => {
-                    const monthCells = MONTHS.map(mo => {
-                        const c = classData.conducts[mo]?.[s.id] || { score: 100, rating: 'Tốt' };
-                        return `<td style="text-align:center; font-size:9.5pt;">${c.score}<br><strong>${esc(c.rating)}</strong></td>`;
-                    }).join('');
-                    return `
-                        <tr>
-                            <td style="text-align:center;">${i + 1}</td>
-                            <td style="white-space:nowrap;">${esc(s.name)}</td>
-                            <td style="text-align:center;">${esc(s.group)}</td>
-                            ${monthCells}
-                        </tr>
-                    `;
-                }).join('')
-                : `<tr><td colspan="${3 + MONTHS.length}" style="text-align:center;font-style:italic;color:#666;">Chưa có dữ liệu hạnh kiểm.</td></tr>`;
+                `).join('');
+
             return `
-                <div style="font-family:'Times New Roman', Times, serif; color:#000; font-size:13pt; line-height:1.45;">
-                    <table style="width:100%; border:none; margin-bottom:12px;">
+                <div style="font-family:'Times New Roman', Times, serif; color:#000; font-size:12.5pt; line-height:1.4;">
+                    <table style="width:100%; border:none; margin-bottom:14px;">
                         <tr>
-                            <td style="border:none; text-align:center; width:48%; vertical-align:top;">
-                                <div style="font-weight:bold; text-transform:uppercase;">${esc(m.unit || 'TRƯỜNG THPT')}</div>
-                                <div style="font-weight:bold;">LỚP: ${esc(m.className || '---')}</div>
-                                <div style="font-size:11pt;">(${esc(m.ward || '')}${m.province ? ', ' + esc(m.province) : ''})</div>
+                            <td style="border:none; width:46%; vertical-align:top; text-align:left;">
+                                <div style="font-weight:bold; text-transform:uppercase;">${esc(schoolName)}</div>
+                                <div style="font-weight:bold;">LỚP: ${esc(className)}</div>
+                                <div style="font-weight:bold;">NĂM HỌC: ${esc(schoolYear)} (${esc(period)})</div>
                             </td>
-                            <td style="border:none; text-align:center; width:52%; vertical-align:top;">
+                            <td style="border:none; width:54%; vertical-align:top; text-align:center;">
                                 <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
                                 <div style="font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
                             </td>
                         </tr>
                     </table>
-                    <h2 style="text-align:center; font-size:16pt; font-weight:bold; margin:14px 0 4px 0; text-transform:uppercase;">
-                        HỒ SƠ TỔNG HỢP CÔNG TÁC CHỦ NHIỆM LỚP ${esc(m.className || '')}
+
+                    <h2 style="text-align:center; font-size:15pt; font-weight:bold; margin:12px 0 8px 0; text-transform:uppercase;">
+                        BÁO CÁO KẾT QUẢ HỌC TẬP
                     </h2>
-                    <p style="text-align:center; margin:0 0 14px 0; font-style:italic;">
-                        Giáo viên chủ nhiệm: <strong>${esc(m.teacherName || '---')}</strong>
-                    </p>
-                    <h3 style="font-size:13.5pt; font-weight:bold; margin:14px 0 6px 0;">I. THỐNG KÊ TỔNG QUAN LỚP HỌC</h3>
-                    <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12pt;">
-                        <tr>
-                            <td style="width:50%;"><strong>Sĩ số hiện tại:</strong> ${total} / ${m.targetStudentCount || 0} học sinh</td>
-                            <td style="width:50%;"><strong>Phân chia tổ:</strong> ${groups.length} tổ</td>
-                        </tr>
-                        <tr>
-                            <td><strong>Nam / Nữ:</strong> ${male} Nam — ${female} Nữ</td>
-                            <td><strong>Điểm trung bình cả lớp:</strong> ${avgGpa}</td>
-                        </tr>
-                    </table>
-                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">II. DANH SÁCH HỌC SINH LỚP ${esc(m.className || '')}</h3>
-                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11.5pt;">
+
+                    <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12pt; margin-bottom:18px;">
                         <thead>
-                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
+                            <tr style="font-weight:bold; text-align:center;">
+                                <th style="width:52px;">STT</th>
+                                <th>HỌ VÀ TÊN</th>
+                                <th style="width:115px;">HẠNH KIỂM</th>
+                                <th style="width:105px;">HỌC LỰC</th>
+                                <th style="width:75px;">ĐTB</th>
+                                <th style="width:75px;">XL</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${kqhtRows}
+                        </tbody>
+                    </table>
+
+                    <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12pt;">
+                        <thead>
+                            <tr style="font-weight:bold; text-align:center;">
+                                <th style="width:95px;">VI PHẠM</th>
+                                <th style="width:185px;">HỌ VÀ TÊN</th>
+                                <th>NỘI DUNG VI PHẠM</th>
+                                <th>NHẬN XÉT GVCN</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${violationRows}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function exportAcademicReportExcel() {
+            if (typeof XLSX === 'undefined') {
+                alert('Đang tải thư viện xuất Excel, vui lòng thử lại sau vài giây!');
+                return;
+            }
+            const period = document.getElementById('report-period-select')?.value || MONTHS[0];
+            const m = classData.meta;
+            const wb = XLSX.utils.book_new();
+            const rows = [
+                [(m.unit || 'TRƯỜNG THPT DƯƠNG QUANG ĐÔNG').toUpperCase(), '', '', 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', '', ''],
+                [`LỚP: ${m.className || '10/10'}`, '', '', 'Độc lập - Tự do - Hạnh phúc', '', ''],
+                [`NĂM HỌC: ${getSchoolYearLabel()} (${period})`, '', '', '', '', ''],
+                [],
+                ['BÁO CÁO KẾT QUẢ HỌC TẬP', '', '', '', '', ''],
+                ['STT', 'HỌ VÀ TÊN', 'HẠNH KIỂM', 'HỌC LỰC', 'ĐTB', 'XL']
+            ];
+            if (classData.students.length) {
+                classData.students.forEach((s, i) => {
+                    rows.push([
+                        i + 1,
+                        s.name || '',
+                        getStudentConductForPeriod(s.id, period),
+                        s.academic && s.academic !== 'Chưa xếp loại' ? s.academic : '',
+                        s.gpa > 0 ? Number(s.gpa).toFixed(1) : '',
+                        getAcademicRankFromGPA(s.gpa, s.academic)
+                    ]);
+                });
+            } else {
+                rows.push([1, '', '', '', '', '']);
+            }
+            rows.push([], ['VI PHẠM', 'HỌ VÀ TÊN', 'NỘI DUNG VI PHẠM', 'NHẬN XÉT GVCN', '', '']);
+            const remRows = [];
+            classData.students.forEach(s => {
+                const rem = getRemarkForPeriod(s.id, period);
+                if (rem.violation || rem.remark) {
+                    remRows.push([rem.violation ? 'Có' : 'Không', s.name || '', rem.violation || '', rem.remark || '', '', '']);
+                }
+            });
+            if (remRows.length) {
+                rows.push(...remRows);
+            } else {
+                rows.push(['', '', '', '', '', '']);
+            }
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 12 }];
+            XLSX.utils.book_append_sheet(wb, ws, 'Bao_Cao_KQHT');
+            XLSX.writeFile(wb, `BaoCao_KQHT_${sanitizeFileName(m.className)}_${sanitizeFileName(period)}.xlsx`);
+            showToast('Đã xuất Báo cáo kết quả học tập (.XLSX) theo biểu mẫu!');
+        }
+
+        function exportAcademicReportWord() {
+            const period = document.getElementById('report-period-select')?.value || MONTHS[0];
+            const m = classData.meta;
+            const bodyHTML = buildAcademicReportHTML(period);
+            const docHTML = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset="utf-8"><title>Báo Cáo Kết Quả Học Tập</title>
+                <style>
+                    body { font-family: "Times New Roman", Times, serif; margin: 20px; color: #000; }
+                    table { border-collapse: collapse; }
+                    th, td { border: 1px solid #000; padding: 6px 8px; }
+                </style></head><body>${bodyHTML}</body></html>
+            `;
+            const blob = new Blob(['\ufeff', docHTML], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `BaoCao_KQHT_${sanitizeFileName(m.className)}_${sanitizeFileName(period)}.doc`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã tải Báo cáo kết quả học tập (.DOC) theo biểu mẫu!');
+        }
+
+        function exportAcademicReportPDF() {
+            const period = document.getElementById('report-period-select')?.value || MONTHS[0];
+            const m = classData.meta;
+            const bodyHTML = buildAcademicReportHTML(period);
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) {
+                alert('Trình duyệt đang chặn cửa sổ bật lên. Vui lòng cho phép pop-up để xuất PDF / In!');
+                return;
+            }
+            win.document.write(`
+                <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo Cáo Kết Quả Học Tập - Lớp ${esc(m.className)}</title>
+                <style>
+                    @page { size: A4 portrait; margin: 15mm; }
+                    body { font-family: "Times New Roman", Times, serif; color: #000; margin: 0; padding: 12px; }
+                    table { border-collapse: collapse; }
+                    th, td { border: 1px solid #000; padding: 5px 7px; }
+                    .no-print-bar { text-align: right; margin-bottom: 14px; font-family: Inter, sans-serif; }
+                    .no-print-bar button { padding: 8px 14px; border: none; border-radius: 8px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; }
+                    @media print { .no-print-bar { display: none !important; } }
+                </style></head><body>
+                <div class="no-print-bar"><button onclick="window.print()">In / Lưu thành PDF</button></div>
+                ${bodyHTML}
+                </body></html>
+            `);
+            win.document.close();
+            setTimeout(() => { try { win.print(); } catch (_) {} }, 250);
+        }
+
+        // Các hàm xuất hồ sơ & báo cáo tổng hợp giữ nguyên
+        function exportExcelVN() {
+            if (typeof XLSX === 'undefined') {
+                alert('Đang tải thư viện xuất Excel, vui lòng thử lại sau vài giây!');
+                return;
+            }
+            const m = classData.meta;
+            const wb = buildWorkbookForVault(currentAccount || m, classData);
+            XLSX.writeFile(wb, `BaoCao_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.xlsx`);
+            showToast('Đã xuất file Excel (.XLSX) tiếng Việt chuẩn!');
+        }
+        function buildReportHTMLVN() {
+            const m = classData.meta;
+            const total = classData.students.length;
+            const male = classData.students.filter(s => s.gender === 'Nam').length;
+            const female = classData.students.filter(s => s.gender === 'Nữ').length;
+            const gpas = classData.students.map(s => parseFloat(s.gpa)).filter(n => !isNaN(n) && n > 0);
+            const avgGpa = gpas.length ? (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2) : '0.00';
+            const groups = getGroupNames();
+            const studentRows = classData.students.length
+                ? classData.students.map((s, i) => `
+                    <tr>
+                        <td style="text-align:center;">${i + 1}</td>
+                        <td>${esc(s.name)}</td>
+                        <td style="text-align:center;">${esc(s.gender || '')}</td>
+                        <td style="text-align:center;">${esc(s.dob || '')}</td>
+                        <td style="text-align:center;">${esc(s.ethnicity || 'Kinh')}</td>
+                        <td style="text-align:center;">${esc(s.group || '')}</td>
+                        <td style="text-align:center;">${s.gpa > 0 ? s.gpa : ''}</td>
+                        <td style="text-align:center;">${esc(s.academic || '')}</td>
+                    </tr>
+                `).join('')
+                : `<tr><td colspan="8" style="text-align:center;color:#64748b;">Chưa có dữ liệu học sinh</td></tr>`;
+            const honorEntries = getAllHonorEntries(classData.honors);
+            const honorRows = honorEntries.length
+                ? honorEntries.map(h => {
+                    const st = classData.students.find(s => s.id === h.studentId);
+                    return `
+                        <tr>
+                            <td style="text-align:center;">${esc(h.month)}</td>
+                            <td>${st ? esc(st.name) : ''}</td>
+                            <td style="text-align:center;">${st ? esc(st.group) : ''}</td>
+                            <td>${esc(h.title || '')}</td>
+                            <td>${esc(h.desc || '')}</td>
+                        </tr>
+                    `;
+                }).join('')
+                : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Chưa có dữ liệu vinh danh</td></tr>`;
+            const groupSummary = groups.map(g => `${g}: <strong>${classData.students.filter(s => s.group === g).length}</strong> HS`).join(' &nbsp;|&nbsp; ');
+            return `
+                <div style="font-family:'Times New Roman', Times, serif; color:#0f172a; line-height:1.45;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; border-bottom:2px solid #1e293b; padding-bottom:10px;">
+                        <div>
+                            <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">${esc(m.unit || 'ĐƠN VỊ TRƯỜNG HỌC')}</div>
+                            <div style="font-size:11.5pt; font-weight:bold;">LỚP CHỦ NHIỆM: ${esc(m.className || '')}</div>
+                            <div style="font-size:10.5pt;">Địa phương: ${esc([m.ward, m.province].filter(Boolean).join(', '))}</div>
+                        </div>
+                        <div style="text-align:right; font-size:10.5pt;">
+                            <div><strong>GVCN:</strong> ${esc(m.teacherName || '')}</div>
+                            <div><strong>Điện thoại:</strong> ${esc(m.phone || '')}</div>
+                            <div>${getFormattedDateVN()}</div>
+                        </div>
+                    </div>
+                    <h2 style="text-align:center; font-size:15pt; margin:12px 0 6px 0; text-transform:uppercase;">BÁO CÁO TỔNG HỢP TÌNH HÌNH LỚP CHỦ NHIỆM</h2>
+                    <p style="text-align:center; font-size:11pt; margin:0 0 14px 0;">
+                        Sĩ số: <strong>${total}</strong> / <strong>${m.targetStudentCount || 0}</strong> học sinh &nbsp;|&nbsp;
+                        Nam: <strong>${male}</strong> — Nữ: <strong>${female}</strong> &nbsp;|&nbsp;
+                        ĐTB lớp: <strong>${avgGpa}</strong>
+                    </p>
+                    <p style="font-size:10.5pt; margin:0 0 14px 0;"><strong>Phân bổ theo tổ:</strong> ${groupSummary}</p>
+                    <h3 style="font-size:12pt; margin:14px 0 6px 0;">I. DANH SÁCH HỌC SINH LỚP ${esc(m.className || '')}</h3>
+                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:10.5pt;">
+                        <thead>
+                            <tr style="background:#f1f5f9;">
                                 <th style="width:42px;">STT</th>
-                                <th>Họ và tên học sinh</th>
-                                <th style="width:72px;">Giới tính</th>
-                                <th style="width:95px;">Ngày sinh</th>
+                                <th>Họ và tên</th>
+                                <th style="width:65px;">Giới tính</th>
+                                <th style="width:90px;">Ngày sinh</th>
                                 <th style="width:75px;">Dân tộc</th>
                                 <th style="width:65px;">Tổ</th>
-                                <th style="width:60px;">ĐTB</th>
-                                <th style="width:105px;">Học lực</th>
+                                <th style="width:55px;">ĐTB</th>
+                                <th style="width:95px;">Học lực</th>
                             </tr>
                         </thead>
-                        <tbody>${studentRowsHTML}</tbody>
+                        <tbody>${studentRows}</tbody>
                     </table>
-                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">III. BẢNG TỔNG HỢP THI ĐUA CÁC TỔ CẢ NĂM (THEO TUẦN)</h3>
-                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11pt;">
+                    <h3 style="font-size:12pt; margin:16px 0 6px 0;">II. SỔ VINH DANH HỌC SINH TIÊU BIỂU</h3>
+                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:10.5pt;">
                         <thead>
-                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
-                                <th style="width:85px;">Tuần</th>
-                                ${rankingHeaderCols}
-                                <th style="width:130px;">Tổ hạng Nhất</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rankingRowsHTML}</tbody>
-                    </table>
-                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">IV. KẾT QUẢ RÈN LUYỆN & HẠNH KIỂM CẢ NĂM (THÁNG 9 ĐẾN THÁNG 5)</h3>
-                    <table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:10pt;">
-                        <thead>
-                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
-                                <th style="width:34px;">STT</th>
-                                <th>Họ và tên học sinh</th>
-                                <th style="width:52px;">Tổ</th>
-                                ${conductMonthHeaders}
-                            </tr>
-                        </thead>
-                        <tbody>${conductRowsHTML}</tbody>
-                    </table>
-                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">V. TỔNG KẾT VINH DANH HỌC SINH TIÊU BIỂU TRONG NĂM</h3>
-                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11.5pt;">
-                        <thead>
-                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
-                                <th style="width:45px;">STT</th>
-                                <th style="width:90px;">Tháng</th>
-                                <th>Họ và tên học sinh</th>
-                                <th style="width:70px;">Tổ</th>
-                                <th>Danh hiệu</th>
+                            <tr style="background:#fef3c7;">
+                                <th style="width:85px;">Tháng</th>
+                                <th style="width:165px;">Học sinh</th>
+                                <th style="width:65px;">Tổ</th>
+                                <th style="width:165px;">Danh hiệu</th>
                                 <th>Thành tích / Ghi chú</th>
                             </tr>
                         </thead>
-                        <tbody>${honorRowsHTML}</tbody>
+                        <tbody>${honorRows}</tbody>
                     </table>
-                    <table style="width:100%; border:none; margin-top:24px;">
-                        <tr>
-                            <td style="border:none; width:50%;"></td>
-                            <td style="border:none; width:50%; text-align:center;">
-                                <div style="font-style:italic;">${esc(m.province || 'Vĩnh Long')}, ${getFormattedDateVN()}</div>
-                                <div style="font-weight:bold; margin-top:4px;">GIÁO VIÊN CHỦ NHIỆM</div>
-                                <div style="font-style:italic; font-size:11pt;">(Ký và ghi rõ họ tên)</div>
-                                <div style="font-weight:bold; margin-top:55px;">${esc(m.teacherName || '')}</div>
-                            </td>
-                        </tr>
-                    </table>
+                    <div style="display:flex; justify-content:space-between; margin-top:26px; font-size:11pt; text-align:center;">
+                        <div style="width:45%;">
+                            <div><strong>XÁC NHẬN CỦA NHÀ TRƯỜNG</strong></div>
+                            <div style="font-style:italic; font-size:9.5pt;">(Ký tên, đóng dấu)</div>
+                        </div>
+                        <div style="width:45%;">
+                            <div>${getFormattedDateVN()}</div>
+                            <div><strong>GIÁO VIÊN CHỦ NHIỆM</strong></div>
+                            <div style="font-style:italic; font-size:9.5pt;">(Ký và ghi rõ họ tên)</div>
+                            <div style="margin-top:46px; font-weight:bold;">${esc(m.teacherName || '')}</div>
+                        </div>
+                    </div>
                 </div>
             `;
         }
         function exportWordVN() {
             const m = classData.meta;
-            const bodyHTML = buildVietnameseReportHTML();
-            const wordDocument = `
-                <html xmlns:o="urn:schemas-microsoft-com:office:office"
-                      xmlns:w="urn:schemas-microsoft-com:office:word"
-                      xmlns="http://www.w3.org/TR/REC-html40">
-                <head>
-                    <meta charset="utf-8">
-                    <title>Hồ Sơ Lớp ${esc(m.className || '')}</title>
-                    <style>
-                        @page { size: A4 portrait; margin: 1.8cm 1.5cm 1.8cm 2cm; }
-                        body { font-family: 'Times New Roman', Times, serif; }
-                        table { border-collapse: collapse; }
-                    </style>
-                </head>
-                <body>${bodyHTML}</body>
-                </html>
+            const htmlContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset="utf-8"><title>Báo Cáo Lớp Chủ Nhiệm</title>
+                <style>body { font-family: "Times New Roman", Times, serif; margin: 24px; } table { border-collapse: collapse; } th, td { border: 1px solid #334155; padding: 5px 7px; }</style>
+                </head><body>${buildReportHTMLVN()}</body></html>
             `;
-            const blob = new Blob(['\uFEFF', wordDocument], { type: 'application/msword;charset=utf-8' });
+            const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `HoSo_Lop_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.doc`;
+            a.download = `BaoCao_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.doc`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('Đã xuất file Word (.DOC) tiếng Việt chuẩn in ấn!');
+            showToast('Đã tải file Word (.DOC) tiếng Việt chuẩn!');
         }
         function exportPDFVN() {
             const m = classData.meta;
-            const bodyHTML = buildVietnameseReportHTML();
-            const printWin = window.open('', '_blank', 'width=960,height=800');
-            if (!printWin) {
-                alert('Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở cửa sổ để lưu file PDF hoặc in!');
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) {
+                alert('Trình duyệt đang chặn cửa sổ bật lên. Vui lòng cho phép pop-up để xuất PDF / In!');
                 return;
             }
-            printWin.document.write(`
-                <!DOCTYPE html>
-                <html lang="vi">
-                <head>
-                    <meta charset="UTF-8">
-                    <title>Hồ Sơ Lớp ${esc(m.className || '')} - ${esc(m.unit || '')}</title>
-                    <style>
-                        @page { size: A4 portrait; margin: 15mm 14mm 15mm 18mm; }
-                        body { margin: 0; padding: 16px; background: #fff; color: #000; font-family: 'Times New Roman', Times, serif; }
-                        table { page-break-inside: auto; }
-                        tr { page-break-inside: avoid; page-break-after: auto; }
-                        @media print {
-                            body { padding: 0; }
-                            .no-print-bar { display: none !important; }
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="no-print-bar" style="background:#f1f5f9; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px;">
-                        <span><strong>Mẹo lưu PDF:</strong> Trong hộp thoại in hiện ra, chọn mục đích là <strong>"Lưu dưới dạng PDF" (Save as PDF)</strong>.</span>
-                        <button onclick="window.print()" style="background:#e11d48; color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:bold; cursor:pointer;">Lưu PDF / In Ngay</button>
-                    </div>
-                    ${bodyHTML}
-                    <script>
-                        window.onload = function() {
-                            setTimeout(function() { window.print(); }, 350);
-                        };
-                    <\/script>
-                </body>
-                </html>
+            win.document.write(`
+                <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo Cáo Lớp ${esc(m.className)}</title>
+                <style>
+                    @page { size: A4 portrait; margin: 15mm; }
+                    body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10px; color: #0f172a; }
+                    table { border-collapse: collapse; } th, td { border: 1px solid #334155; padding: 5px 7px; }
+                    .no-print-bar { text-align: right; margin-bottom: 14px; font-family: Inter, sans-serif; }
+                    .no-print-bar button { padding: 8px 14px; border: none; border-radius: 8px; background: #059669; color: #fff; font-weight: bold; cursor: pointer; }
+                    @media print { .no-print-bar { display: none !important; } }
+                </style></head><body>
+                <div class="no-print-bar"><button onclick="window.print()">Lưu thành PDF / In ngay</button></div>
+                ${buildReportHTMLVN()}
+                </body></html>
             `);
-            printWin.document.close();
-            showToast('Đang mở bản in / lưu file PDF tiếng Việt!');
+            win.document.close();
+            setTimeout(() => { try { win.print(); } catch (_) {} }, 250);
         }
+
         function toggleDarkMode() {
-            const dark = document.documentElement.classList.toggle('dark');
-            localStorage.setItem('gvcn_theme_mode', dark ? 'dark' : 'light');
-            updateThemeIcon(dark);
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('gvcn_theme_pref', isDark ? 'dark' : 'light');
+            applyThemeIcons(isDark);
         }
         function loadTheme() {
-            const dark = localStorage.getItem('gvcn_theme_mode') === 'dark';
-            document.documentElement.classList.toggle('dark', dark);
-            updateThemeIcon(dark);
+            const isDark = localStorage.getItem('gvcn_theme_pref') === 'dark';
+            document.documentElement.classList.toggle('dark', isDark);
+            applyThemeIcons(isDark);
         }
-        function updateThemeIcon(dark) {
+        function applyThemeIcons(isDark) {
             ['icon-moon', 'admin-icon-moon'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.classList.toggle('hidden', dark);
+                if (el) el.classList.toggle('hidden', isDark);
             });
             ['icon-sun', 'admin-icon-sun'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.classList.toggle('hidden', !dark);
+                if (el) el.classList.toggle('hidden', !isDark);
             });
-        }
-        function esc(str) {
-            return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
         }
         function showToast(msg) {
             const t = document.getElementById('toast');
             document.getElementById('toast-text').textContent = msg;
             t.classList.remove('opacity-0', 'pointer-events-none');
-            setTimeout(() => t.classList.add('opacity-0', 'pointer-events-none'), 2600);
+            t.classList.add('opacity-100');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                t.classList.remove('opacity-100');
+                t.classList.add('opacity-0', 'pointer-events-none');
+            }, 2600);
+        }
+        function esc(str) {
+            return String(str || '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
         }
     </script>
 </body>
 </html>
+
