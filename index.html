@@ -1175,21 +1175,24 @@
                 if (!raw || !raw.id) return;
                 const acc = ensureDeviceFields({ ...raw });
                 acc._updatedAt = Number(acc._updatedAt || 0);
+                if (!acc._deletedDevices || typeof acc._deletedDevices !== 'object') acc._deletedDevices = {};
                 const prev = map.get(acc.id);
                 if (!prev) {
                     map.set(acc.id, acc);
                     return;
                 }
-                // Hợp nhất revokedDevices trước để biết thiết bị nào bị thu hồi mới nhất
-                const revMap = new Map();
-                (prev.revokedDevices || []).forEach(r => {
-                    if (r && r.deviceId) revMap.set(r.deviceId, r);
+                // Hợp nhất dấu vết xóa/thu hồi thiết bị (_deletedDevices) để không bao giờ hồi sinh thiết bị đã thu hồi hoặc hủy
+                const delMap = { ...(prev._deletedDevices || {}), ...(acc._deletedDevices || {}) };
+                Object.keys(delMap).forEach(devId => {
+                    delMap[devId] = Math.max(
+                        Number(prev._deletedDevices?.[devId] || 0),
+                        Number(acc._deletedDevices?.[devId] || 0)
+                    );
                 });
-                (acc.revokedDevices || []).forEach(r => {
-                    if (!r || !r.deviceId) return;
-                    const exist = revMap.get(r.deviceId);
-                    if (!exist || Number(r.revokedAtTs || 0) >= Number(exist.revokedAtTs || 0)) {
-                        revMap.set(r.deviceId, r);
+                // Tương thích ngược với revokedDevices cũ nếu còn trên đám mây
+                [...(prev.revokedDevices || []), ...(acc.revokedDevices || [])].forEach(r => {
+                    if (r && r.deviceId) {
+                        delMap[r.deviceId] = Math.max(Number(delMap[r.deviceId] || 0), Number(r.revokedAtTs || 0));
                     }
                 });
 
@@ -1199,16 +1202,16 @@
                 const appMap = new Map();
                 (older.approvedDevices || []).forEach(d => {
                     if (!d || !d.deviceId) return;
-                    const rev = revMap.get(d.deviceId);
+                    const delTs = Number(delMap[d.deviceId] || 0);
                     const appTs = Number(d.approvedAtTs || 0);
-                    if (rev && Number(rev.revokedAtTs || 0) >= appTs) return;
+                    if (delTs && delTs >= appTs) return;
                     appMap.set(d.deviceId, d);
                 });
                 (newer.approvedDevices || []).forEach(d => {
                     if (!d || !d.deviceId) return;
-                    const rev = revMap.get(d.deviceId);
+                    const delTs = Number(delMap[d.deviceId] || 0);
                     const appTs = Number(d.approvedAtTs || 0);
-                    if (rev && Number(rev.revokedAtTs || 0) >= appTs) {
+                    if (delTs && delTs >= appTs) {
                         appMap.delete(d.deviceId);
                         return;
                     }
@@ -1217,10 +1220,21 @@
 
                 const penMap = new Map();
                 (older.pendingDevices || []).forEach(p => {
-                    if (p && p.deviceId && !appMap.has(p.deviceId)) penMap.set(p.deviceId, p);
+                    if (!p || !p.deviceId || appMap.has(p.deviceId)) return;
+                    const delTs = Number(delMap[p.deviceId] || 0);
+                    const reqTs = Number(p.requestedAtTs || 0);
+                    if (delTs && delTs >= reqTs) return;
+                    penMap.set(p.deviceId, p);
                 });
                 (newer.pendingDevices || []).forEach(p => {
-                    if (p && p.deviceId && !appMap.has(p.deviceId)) penMap.set(p.deviceId, p);
+                    if (!p || !p.deviceId || appMap.has(p.deviceId)) return;
+                    const delTs = Number(delMap[p.deviceId] || 0);
+                    const reqTs = Number(p.requestedAtTs || 0);
+                    if (delTs && delTs >= reqTs) {
+                        penMap.delete(p.deviceId);
+                        return;
+                    }
+                    penMap.set(p.deviceId, p);
                 });
 
                 map.set(acc.id, {
@@ -1228,7 +1242,8 @@
                     ...newer,
                     approvedDevices: Array.from(appMap.values()).slice(0, MAX_DEVICES_PER_ACCOUNT),
                     pendingDevices: Array.from(penMap.values()),
-                    revokedDevices: Array.from(revMap.values()),
+                    revokedDevices: [],
+                    _deletedDevices: delMap,
                     _updatedAt: Math.max(older._updatedAt || 0, newer._updatedAt || 0)
                 });
             };
@@ -1523,6 +1538,7 @@
             if (!Array.isArray(acc.approvedDevices)) acc.approvedDevices = [];
             if (!Array.isArray(acc.pendingDevices)) acc.pendingDevices = [];
             if (!Array.isArray(acc.revokedDevices)) acc.revokedDevices = [];
+            if (!acc._deletedDevices || typeof acc._deletedDevices !== 'object') acc._deletedDevices = {};
             return acc;
         }
         function getAccountsRegistry() {
@@ -1729,9 +1745,9 @@
             }
             const matched = ensureDeviceFields(registry[accIdx]);
             const deviceId = getCurrentDeviceId();
-            const revInfo = matched.revokedDevices.find(r => r && r.deviceId === deviceId);
+            const delTs = Number(matched._deletedDevices?.[deviceId] || 0);
             const appDevice = matched.approvedDevices.find(d => d.deviceId === deviceId);
-            const isApproved = Boolean(appDevice && (!revInfo || Number(revInfo.revokedAtTs || 0) < Number(appDevice.approvedAtTs || 0)));
+            const isApproved = Boolean(appDevice && (!delTs || delTs < Number(appDevice.approvedAtTs || 0)));
 
             if (isApproved) {
                 isAdminMode = false;
@@ -1749,19 +1765,20 @@
             }
             let pendingItem = matched.pendingDevices.find(p => p.deviceId === deviceId);
             if (!pendingItem) {
+                const reqNowTs = Date.now();
                 pendingItem = {
                     deviceId,
                     deviceName: getCurrentDeviceLabel(),
                     code: generateSixDigitCode(),
                     requestedAt: new Date().toLocaleString('vi-VN'),
-                    wasRevoked: Boolean(revInfo)
+                    requestedAtTs: reqNowTs
                 };
                 matched.pendingDevices.push(pendingItem);
-                matched._updatedAt = Date.now();
+                matched._updatedAt = reqNowTs;
                 registry[accIdx] = matched;
                 await saveAccountsRegistryImmediate(registry);
             }
-            openDeviceVerifyModal(matched, pendingItem.deviceId, Boolean(revInfo || pendingItem.wasRevoked));
+            openDeviceVerifyModal(matched, pendingItem.deviceId, false);
         }
 
         function openDeviceVerifyModal(acc, deviceId, wasRevoked = false) {
@@ -1788,7 +1805,10 @@
                     const beforeLen = acc.pendingDevices.length;
                     acc.pendingDevices = acc.pendingDevices.filter(p => p.deviceId !== devId);
                     if (acc.pendingDevices.length !== beforeLen) {
-                        acc._updatedAt = Date.now();
+                        const nowTs = Date.now();
+                        ensureDeviceFields(acc);
+                        acc._deletedDevices[devId] = nowTs;
+                        acc._updatedAt = nowTs;
                         await saveAccountsRegistryImmediate(registry);
                     }
                 }
@@ -1802,9 +1822,9 @@
             if (!acc) return;
             ensureDeviceFields(acc);
             const devId = pendingVerifyDeviceId;
-            const revInfo = acc.revokedDevices.find(r => r && r.deviceId === devId);
+            const delTs = Number(acc._deletedDevices?.[devId] || 0);
             const appDevice = acc.approvedDevices.find(d => d.deviceId === devId);
-            if (appDevice && (!revInfo || Number(revInfo.revokedAtTs || 0) < Number(appDevice.approvedAtTs || 0))) {
+            if (appDevice && (!delTs || delTs < Number(appDevice.approvedAtTs || 0))) {
                 closeDeviceVerifyModal();
                 isAdminMode = false;
                 isAdminImpersonating = false;
@@ -2168,13 +2188,15 @@
                 return;
             }
             const simId = 'DEV-SIM-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+            const nowTs = Date.now();
             acc.pendingDevices.push({
                 deviceId: simId,
                 deviceName: 'Thiết bị phụ #' + (acc.approvedDevices.length + acc.pendingDevices.length + 1),
                 code: generateSixDigitCode(),
-                requestedAt: new Date().toLocaleString('vi-VN')
+                requestedAt: new Date().toLocaleString('vi-VN'),
+                requestedAtTs: nowTs
             });
-            acc._updatedAt = Date.now();
+            acc._updatedAt = nowTs;
             await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
@@ -2229,8 +2251,11 @@
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
-            acc.pendingDevices = (acc.pendingDevices || []).filter(p => p.deviceId !== deviceId);
-            acc._updatedAt = Date.now();
+            ensureDeviceFields(acc);
+            const nowTs = Date.now();
+            acc.pendingDevices = acc.pendingDevices.filter(p => p.deviceId !== deviceId);
+            acc._deletedDevices[deviceId] = nowTs;
+            acc._updatedAt = nowTs;
             await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
@@ -2248,11 +2273,12 @@
             acc.approvedDevices = acc.approvedDevices.filter(d => d.deviceId !== deviceId);
             acc.pendingDevices = acc.pendingDevices.filter(p => p.deviceId !== deviceId);
             acc.revokedDevices = [];
+            acc._deletedDevices[deviceId] = nowTs;
             acc._updatedAt = nowTs;
             await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
-            showToast(`Đã thu hồi quyền của thiết bị ${deviceId}!`);
+            showToast(`Đã thu hồi quyền của thiết bị ${deviceId} (còn ${acc.approvedDevices.length}/${MAX_DEVICES_PER_ACCOUNT})!`);
         }
 
         function openAdminInspectModal(accountId) {
