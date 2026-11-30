@@ -734,9 +734,6 @@
                 <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border-2 border-indigo-200 dark:border-indigo-800/70 shadow-sm space-y-5">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700 pb-4">
                         <div>
-                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold mb-1.5">
-                                <i class="fa-solid fa-table-list"></i> Biểu mẫu theo ảnh đã gửi
-                            </div>
                             <h3 class="text-lg font-bold text-slate-900 dark:text-white">
                                 Xuất Báo Cáo Kết Quả Học Tập Cả Lớp (Kèm Vi Phạm & Nhận Xét GVCN)
                             </h3>
@@ -753,7 +750,7 @@
                         <div class="p-4 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-slate-900/60 flex flex-col justify-between space-y-3">
                             <div class="space-y-1.5">
                                 <div class="font-bold text-sm text-slate-900 dark:text-white"><i class="fa-solid fa-file-excel text-emerald-600 mr-1.5"></i>Báo Cáo KQHT — Excel (.XLSX)</div>
-                                <p class="text-xs text-slate-600 dark:text-slate-300">Xuất đầy đủ bảng Báo cáo kết quả học tập và bảng Vi phạm / Nhận xét GVCN theo đúng biểu mẫu.</p>
+                                <p class="text-xs text-slate-600 dark:text-slate-300">Xuất đầy đủ bảng Báo cáo kết quả học tập và bảng Vi phạm / Nhận xét GVCN đầy đủ, chuẩn xác.</p>
                             </div>
                             <button onclick="exportAcademicReportExcel()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
                                 <i class="fa-solid fa-download mr-1.5"></i> Tải Báo Cáo KQHT (.XLSX)
@@ -771,7 +768,7 @@
                         <div class="p-4 rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-slate-900/60 flex flex-col justify-between space-y-3">
                             <div class="space-y-1.5">
                                 <div class="font-bold text-sm text-slate-900 dark:text-white"><i class="fa-solid fa-file-pdf text-rose-600 mr-1.5"></i>Báo Cáo KQHT — PDF / In Ngay</div>
-                                <p class="text-xs text-slate-600 dark:text-slate-300">Mở bản in khổ A4 theo đúng biểu mẫu để lưu PDF hoặc in ra nộp hồ sơ chủ nhiệm.</p>
+                                <p class="text-xs text-slate-600 dark:text-slate-300">Mở bản in khổ A4 đầy đủ, chuẩn xác để lưu PDF hoặc in ra nộp hồ sơ chủ nhiệm.</p>
                             </div>
                             <button onclick="exportAcademicReportPDF()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
                                 <i class="fa-solid fa-print mr-1.5"></i> Xuất PDF / In Báo Cáo KQHT
@@ -785,7 +782,7 @@
                     <div>
                         <h3 class="text-lg font-bold flex items-center space-x-2">
                             <i class="fa-solid fa-file-export text-emerald-600"></i>
-                            <span>Xuất Hồ Sơ & Báo Cáo Tổng Hợp Lớp Học (Tiếng Việt Chuẩn In Ấn)</span>
+                            <span>Xuất Hồ Sơ & Báo Cáo Lớp Học (Tiếng Việt Chuẩn In Ấn)</span>
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Toàn bộ dữ liệu được biên soạn và trình bày sẵn bằng tiếng Việt rõ ràng để thầy/cô mở trên Excel, Word hoặc lưu PDF in ra ngay.</p>
                     </div>
@@ -1773,15 +1770,30 @@
             document.getElementById('dv-account-name').textContent = `${acc.teacherName} (Lớp ${acc.className})`;
             document.getElementById('dv-device-count').textContent = `${acc.approvedDevices.length} / ${MAX_DEVICES_PER_ACCOUNT}`;
             document.getElementById('dv-device-id').textContent = deviceId;
-            document.getElementById('dv-revoked-notice').classList.toggle('hidden', !wasRevoked);
+            document.getElementById('dv-revoked-notice').classList.add('hidden');
             document.getElementById('dv-code-input').value = '';
             document.getElementById('dv-error').classList.add('hidden');
             document.getElementById('device-verify-modal').classList.remove('hidden');
         }
-        function closeDeviceVerifyModal() {
+        async function closeDeviceVerifyModal() {
+            const accId = pendingVerifyAccountId;
+            const devId = pendingVerifyDeviceId;
             document.getElementById('device-verify-modal').classList.add('hidden');
             pendingVerifyAccountId = null;
             pendingVerifyDeviceId = null;
+            if (accId && devId) {
+                const registry = getAccountsRegistry();
+                const acc = registry.find(a => a.id === accId);
+                if (acc && Array.isArray(acc.pendingDevices)) {
+                    const beforeLen = acc.pendingDevices.length;
+                    acc.pendingDevices = acc.pendingDevices.filter(p => p.deviceId !== devId);
+                    if (acc.pendingDevices.length !== beforeLen) {
+                        acc._updatedAt = Date.now();
+                        await saveAccountsRegistryImmediate(registry);
+                    }
+                }
+            }
+            showToast('Đã hủy yêu cầu mã xác nhận thiết bị!');
         }
         async function refreshPendingVerificationFromCloud() {
             if (!pendingVerifyAccountId || !pendingVerifyDeviceId) return;
@@ -2072,7 +2084,7 @@
                         <div class="space-y-1">
                             <div class="font-bold text-slate-900 dark:text-white">
                                 <i class="fa-solid fa-desktop text-amber-600 mr-1"></i> ${esc(p.deviceName)}
-                                ${p.wasRevoked ? '<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-700 font-bold">Từng bị thu hồi</span>' : ''}
+                                
                             </div>
                             <div class="text-[11px] text-slate-500">ID: <code class="font-mono font-bold">${esc(p.deviceId)}</code> • Gửi lúc: ${esc(p.requestedAt)}</div>
                         </div>
@@ -2111,32 +2123,6 @@
                 `).join('')
                 : `<tr><td colspan="5" class="p-4 text-center text-slate-400">Chưa có thiết bị nào được kích hoạt.</td></tr>`;
 
-            const revokedHTML = acc.revokedDevices.length
-                ? `<div class="space-y-2">
-                    <h5 class="font-bold text-rose-600 uppercase text-[11px]"><i class="fa-solid fa-ban mr-1"></i>3. Lịch sử thiết bị đã thu hồi quyền (${acc.revokedDevices.length})</h5>
-                    <div class="border border-rose-200 dark:border-rose-800/60 rounded-xl overflow-hidden max-h-40 overflow-y-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead class="bg-rose-50 dark:bg-rose-950/30 text-[11px]">
-                                <tr>
-                                    <th class="p-2">Thiết bị</th>
-                                    <th class="p-2">Mã thiết bị</th>
-                                    <th class="p-2">Thời điểm thu hồi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-rose-100 dark:divide-slate-800">
-                                ${acc.revokedDevices.map(r => `
-                                    <tr>
-                                        <td class="p-2 font-medium">${esc(r.deviceName || 'Thiết bị')}</td>
-                                        <td class="p-2 font-mono text-[11px]">${esc(r.deviceId)}</td>
-                                        <td class="p-2 text-[11px] text-slate-500">${esc(r.revokedAt || '---')}</td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>`
-                : '';
-
             document.getElementById('admin-devices-body').innerHTML = `
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between">
@@ -2163,7 +2149,7 @@
                         </table>
                     </div>
                 </div>
-                ${revokedHTML}
+                
             `;
             document.getElementById('admin-devices-modal').classList.remove('hidden');
         }
@@ -2252,36 +2238,21 @@
         }
 
         async function adminRevokeApprovedDevice(accountId, deviceId) {
-            if (!confirm(`Thu hồi quyền truy cập của thiết bị "${deviceId}"? Thiết bị này sẽ phải nhập mã xác nhận mới do Admin cấp khi đăng nhập lại.`)) return;
+            if (!confirm(`Thu hồi quyền truy cập của thiết bị "${deviceId}"?`)) return;
             if (isCloudConfigured()) await syncFromCloud(false);
             const registry = getAccountsRegistry();
             const acc = registry.find(a => a.id === accountId);
             if (!acc) return;
             ensureDeviceFields(acc);
             const nowTs = Date.now();
-            const revokedTarget = acc.approvedDevices.find(d => d.deviceId === deviceId);
             acc.approvedDevices = acc.approvedDevices.filter(d => d.deviceId !== deviceId);
             acc.pendingDevices = acc.pendingDevices.filter(p => p.deviceId !== deviceId);
-            acc.revokedDevices = acc.revokedDevices.filter(r => r.deviceId !== deviceId);
-            acc.revokedDevices.push({
-                deviceId,
-                deviceName: revokedTarget?.deviceName || 'Thiết bị đã thu hồi',
-                revokedAt: new Date().toLocaleString('vi-VN'),
-                revokedAtTs: nowTs
-            });
-            // Tạo sẵn yêu cầu kèm mã xác nhận mới để Admin thấy ngay mã cấp lại nếu thiết bị cần xác nhận
-            acc.pendingDevices.push({
-                deviceId,
-                deviceName: revokedTarget?.deviceName || 'Thiết bị đã thu hồi',
-                code: generateSixDigitCode(),
-                requestedAt: new Date().toLocaleString('vi-VN'),
-                wasRevoked: true
-            });
+            acc.revokedDevices = [];
             acc._updatedAt = nowTs;
             await saveAccountsRegistryImmediate(registry);
             renderAdminDashboard();
             openAdminDevicesModal(accountId);
-            showToast(`Đã thu hồi quyền thiết bị ${deviceId} và cấp mã xác nhận mới!`);
+            showToast(`Đã thu hồi quyền của thiết bị ${deviceId}!`);
         }
 
         function openAdminInspectModal(accountId) {
@@ -3827,6 +3798,22 @@ Nhập chữ RESET để xác nhận:`);
                             ${violationRows}
                         </tbody>
                     </table>
+                    <table style="width:100%; border:none; margin-top:24px; font-size:12pt;">
+                        <tr>
+                            <td style="border:none; width:50%; text-align:center; vertical-align:top;">
+                                <div style="font-style:italic;">&nbsp;</div>
+                                <div style="font-weight:bold; margin-top:4px; text-transform:uppercase;">THAM MƯU BAN CÁN SỰ LỚP</div>
+                                <div style="font-weight:bold;">LỚP TRƯỞNG</div>
+                                <div style="font-style:italic; font-size:11pt;">(Ký và ghi rõ họ tên)</div>
+                            </td>
+                            <td style="border:none; width:50%; text-align:center; vertical-align:top;">
+                                <div style="font-style:italic;">${esc(m.province || 'Vĩnh Long')}, ${getFormattedDateVN()}</div>
+                                <div style="font-weight:bold; margin-top:4px; text-transform:uppercase;">GIÁO VIÊN CHỦ NHIỆM</div>
+                                <div style="font-style:italic; font-size:11pt;">(Ký và ghi rõ họ tên)</div>
+                                <div style="font-weight:bold; margin-top:55px;">${esc(m.teacherName || '')}</div>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
             `;
         }
@@ -3874,11 +3861,21 @@ Nhập chữ RESET để xác nhận:`);
             } else {
                 rows.push(['', '', '', '', '', '']);
             }
+            rows.push(
+                [],
+                ['', '', '', `${m.province || 'Vĩnh Long'}, ${getFormattedDateVN()}`, '', ''],
+                ['', 'THAM MƯU BAN CÁN SỰ LỚP', '', 'GIÁO VIÊN CHỦ NHIỆM', '', ''],
+                ['', 'LỚP TRƯỞNG', '', '(Ký và ghi rõ họ tên)', '', ''],
+                ['', '(Ký và ghi rõ họ tên)', '', '', '', ''],
+                [],
+                [],
+                ['', '', '', m.teacherName || '', '', '']
+            );
             const ws = XLSX.utils.aoa_to_sheet(rows);
-            ws['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 12 }];
+            ws['!cols'] = [{ wch: 12 }, { wch: 28 }, { wch: 16 }, { wch: 26 }, { wch: 10 }, { wch: 12 }];
             XLSX.utils.book_append_sheet(wb, ws, 'Bao_Cao_KQHT');
             XLSX.writeFile(wb, `BaoCao_KQHT_${sanitizeFileName(m.className)}_${sanitizeFileName(period)}.xlsx`);
-            showToast('Đã xuất Báo cáo kết quả học tập (.XLSX) theo biểu mẫu!');
+            showToast('Đã xuất Báo cáo kết quả học tập (.XLSX)!');
         }
 
         function exportAcademicReportWord() {
@@ -3901,7 +3898,7 @@ Nhập chữ RESET để xác nhận:`);
             a.download = `BaoCao_KQHT_${sanitizeFileName(m.className)}_${sanitizeFileName(period)}.doc`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('Đã tải Báo cáo kết quả học tập (.DOC) theo biểu mẫu!');
+            showToast('Đã tải Báo cáo kết quả học tập (.DOC) !');
         }
 
         function exportAcademicReportPDF() {
@@ -3932,162 +3929,257 @@ Nhập chữ RESET để xác nhận:`);
             setTimeout(() => { try { win.print(); } catch (_) {} }, 250);
         }
 
-        // Các hàm xuất hồ sơ & báo cáo tổng hợp giữ nguyên
         function exportExcelVN() {
             if (typeof XLSX === 'undefined') {
                 alert('Đang tải thư viện xuất Excel, vui lòng thử lại sau vài giây!');
                 return;
             }
+            const wb = buildWorkbookForVault(currentAccount || {}, classData);
             const m = classData.meta;
-            const wb = buildWorkbookForVault(currentAccount || m, classData);
-            XLSX.writeFile(wb, `BaoCao_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.xlsx`);
-            showToast('Đã xuất file Excel (.XLSX) tiếng Việt chuẩn!');
+            XLSX.writeFile(wb, `HoSo_Lop_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.xlsx`);
+            showToast('Đã xuất file Excel (.XLSX) tiếng Việt đầy đủ!');
         }
-        function buildReportHTMLVN() {
+        function buildVietnameseReportHTML() {
             const m = classData.meta;
             const total = classData.students.length;
             const male = classData.students.filter(s => s.gender === 'Nam').length;
             const female = classData.students.filter(s => s.gender === 'Nữ').length;
             const gpas = classData.students.map(s => parseFloat(s.gpa)).filter(n => !isNaN(n) && n > 0);
-            const avgGpa = gpas.length ? (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2) : '0.00';
-            const groups = getGroupNames();
-            const studentRows = classData.students.length
+            const avgGpa = gpas.length ? (gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2) : 'Chưa có';
+            const studentRowsHTML = classData.students.length
                 ? classData.students.map((s, i) => `
                     <tr>
                         <td style="text-align:center;">${i + 1}</td>
-                        <td>${esc(s.name)}</td>
-                        <td style="text-align:center;">${esc(s.gender || '')}</td>
-                        <td style="text-align:center;">${esc(s.dob || '')}</td>
+                        <td><strong>${esc(s.name)}</strong></td>
+                        <td style="text-align:center;">${esc(s.gender)}</td>
+                        <td style="text-align:center;">${esc(s.dob || '---')}</td>
                         <td style="text-align:center;">${esc(s.ethnicity || 'Kinh')}</td>
-                        <td style="text-align:center;">${esc(s.group || '')}</td>
-                        <td style="text-align:center;">${s.gpa > 0 ? s.gpa : ''}</td>
-                        <td style="text-align:center;">${esc(s.academic || '')}</td>
+                        <td style="text-align:center;">${esc(s.group)}</td>
+                        <td style="text-align:center;">${s.gpa > 0 ? s.gpa : '---'}</td>
+                        <td style="text-align:center;">${esc(s.academic || 'Chưa xếp loại')}</td>
                     </tr>
                 `).join('')
-                : `<tr><td colspan="8" style="text-align:center;color:#64748b;">Chưa có dữ liệu học sinh</td></tr>`;
-            const honorEntries = getAllHonorEntries(classData.honors);
-            const honorRows = honorEntries.length
-                ? honorEntries.map(h => {
+                : `<tr><td colspan="8" style="text-align:center;font-style:italic;color:#666;">Chưa có danh sách học sinh.</td></tr>`;
+            const allHonorsReport = getAllHonorEntries(classData.honors);
+            const honorRowsHTML = allHonorsReport.length
+                ? allHonorsReport.map((h, i) => {
                     const st = classData.students.find(s => s.id === h.studentId);
                     return `
                         <tr>
-                            <td style="text-align:center;">${esc(h.month)}</td>
-                            <td>${st ? esc(st.name) : ''}</td>
-                            <td style="text-align:center;">${st ? esc(st.group) : ''}</td>
-                            <td>${esc(h.title || '')}</td>
-                            <td>${esc(h.desc || '')}</td>
+                            <td style="text-align:center;">${i + 1}</td>
+                            <td style="text-align:center;"><strong>${esc(h.month)}</strong></td>
+                            <td><strong>${st ? esc(st.name) : '---'}</strong></td>
+                            <td style="text-align:center;">${st ? esc(st.group) : '---'}</td>
+                            <td>${esc(h.title)}</td>
+                            <td>${esc(h.desc)}</td>
                         </tr>
                     `;
                 }).join('')
-                : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Chưa có dữ liệu vinh danh</td></tr>`;
-            const groupSummary = groups.map(g => `${g}: <strong>${classData.students.filter(s => s.group === g).length}</strong> HS`).join(' &nbsp;|&nbsp; ');
+                : `<tr><td colspan="6" style="text-align:center;font-style:italic;color:#666;">Chưa có học sinh được vinh danh trong năm học.</td></tr>`;
+            const groups = getGroupNames();
+            const allWeeks = Array.from({ length: 35 }, (_, i) => `Tuần ${i + 1}`);
+            const recordedWeeks = allWeeks.filter(w => classData.weeklyPoints[w] && Object.keys(classData.weeklyPoints[w]).length > 0);
+            const weeksToShow = recordedWeeks.length ? recordedWeeks : [document.getElementById('ranking-week-select').value || 'Tuần 1'];
+            const rankingHeaderCols = groups.map(g => `<th>${esc(g)}</th>`).join('');
+            const rankingRowsHTML = weeksToShow.map(w => {
+                const wData = classData.weeklyPoints[w] || {};
+                const scores = groups.map(g => wData[g] !== undefined ? Number(wData[g]) : 100);
+                const maxScore = Math.max(...scores);
+                const topGroups = groups.filter((g, idx) => scores[idx] === maxScore).join(', ');
+                return `
+                    <tr>
+                        <td style="text-align:center;"><strong>${esc(w)}</strong></td>
+                        ${scores.map(sc => `<td style="text-align:center;">${sc} điểm</td>`).join('')}
+                        <td style="text-align:center;"><strong>${esc(topGroups)}</strong></td>
+                    </tr>
+                `;
+            }).join('');
+            const conductMonthHeaders = MONTHS.map(mo => `<th style="font-size:9.5pt;">${esc(mo)}</th>`).join('');
+            const conductRowsHTML = classData.students.length
+                ? classData.students.map((s, i) => {
+                    const monthCells = MONTHS.map(mo => {
+                        const c = classData.conducts[mo]?.[s.id] || { score: 100, rating: 'Tốt' };
+                        return `<td style="text-align:center; font-size:9.5pt;">${c.score}<br><strong>${esc(c.rating)}</strong></td>`;
+                    }).join('');
+                    return `
+                        <tr>
+                            <td style="text-align:center;">${i + 1}</td>
+                            <td style="white-space:nowrap;">${esc(s.name)}</td>
+                            <td style="text-align:center;">${esc(s.group)}</td>
+                            ${monthCells}
+                        </tr>
+                    `;
+                }).join('')
+                : `<tr><td colspan="${3 + MONTHS.length}" style="text-align:center;font-style:italic;color:#666;">Chưa có dữ liệu hạnh kiểm.</td></tr>`;
             return `
-                <div style="font-family:'Times New Roman', Times, serif; color:#0f172a; line-height:1.45;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; border-bottom:2px solid #1e293b; padding-bottom:10px;">
-                        <div>
-                            <div style="font-size:13pt; font-weight:bold; text-transform:uppercase;">${esc(m.unit || 'ĐƠN VỊ TRƯỜNG HỌC')}</div>
-                            <div style="font-size:11.5pt; font-weight:bold;">LỚP CHỦ NHIỆM: ${esc(m.className || '')}</div>
-                            <div style="font-size:10.5pt;">Địa phương: ${esc([m.ward, m.province].filter(Boolean).join(', '))}</div>
-                        </div>
-                        <div style="text-align:right; font-size:10.5pt;">
-                            <div><strong>GVCN:</strong> ${esc(m.teacherName || '')}</div>
-                            <div><strong>Điện thoại:</strong> ${esc(m.phone || '')}</div>
-                            <div>${getFormattedDateVN()}</div>
-                        </div>
-                    </div>
-                    <h2 style="text-align:center; font-size:15pt; margin:12px 0 6px 0; text-transform:uppercase;">BÁO CÁO TỔNG HỢP TÌNH HÌNH LỚP CHỦ NHIỆM</h2>
-                    <p style="text-align:center; font-size:11pt; margin:0 0 14px 0;">
-                        Sĩ số: <strong>${total}</strong> / <strong>${m.targetStudentCount || 0}</strong> học sinh &nbsp;|&nbsp;
-                        Nam: <strong>${male}</strong> — Nữ: <strong>${female}</strong> &nbsp;|&nbsp;
-                        ĐTB lớp: <strong>${avgGpa}</strong>
+                <div style="font-family:'Times New Roman', Times, serif; color:#000; font-size:13pt; line-height:1.45;">
+                    <table style="width:100%; border:none; margin-bottom:12px;">
+                        <tr>
+                            <td style="border:none; text-align:center; width:48%; vertical-align:top;">
+                                <div style="font-weight:bold; text-transform:uppercase;">${esc(m.unit || 'TRƯỜNG THPT')}</div>
+                                <div style="font-weight:bold;">LỚP: ${esc(m.className || '---')}</div>
+                                <div style="font-size:11pt;">(${esc(m.ward || '')}${m.province ? ', ' + esc(m.province) : ''})</div>
+                            </td>
+                            <td style="border:none; text-align:center; width:52%; vertical-align:top;">
+                                <div style="font-weight:bold;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+                                <div style="font-weight:bold; text-decoration:underline;">Độc lập - Tự do - Hạnh phúc</div>
+                            </td>
+                        </tr>
+                    </table>
+                    <h2 style="text-align:center; font-size:16pt; font-weight:bold; margin:14px 0 4px 0; text-transform:uppercase;">
+                        HỒ SƠ TỔNG HỢP CÔNG TÁC CHỦ NHIỆM LỚP ${esc(m.className || '')}
+                    </h2>
+                    <p style="text-align:center; margin:0 0 14px 0; font-style:italic;">
+                        Giáo viên chủ nhiệm: <strong>${esc(m.teacherName || '---')}</strong>
                     </p>
-                    <p style="font-size:10.5pt; margin:0 0 14px 0;"><strong>Phân bổ theo tổ:</strong> ${groupSummary}</p>
-                    <h3 style="font-size:12pt; margin:14px 0 6px 0;">I. DANH SÁCH HỌC SINH LỚP ${esc(m.className || '')}</h3>
-                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:10.5pt;">
+                    <h3 style="font-size:13.5pt; font-weight:bold; margin:14px 0 6px 0;">I. THỐNG KÊ TỔNG QUAN LỚP HỌC</h3>
+                    <table border="1" cellspacing="0" cellpadding="6" style="width:100%; border-collapse:collapse; font-size:12pt;">
+                        <tr>
+                            <td style="width:50%;"><strong>Sĩ số hiện tại:</strong> ${total} / ${m.targetStudentCount || 0} học sinh</td>
+                            <td style="width:50%;"><strong>Phân chia tổ:</strong> ${groups.length} tổ</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Nam / Nữ:</strong> ${male} Nam — ${female} Nữ</td>
+                            <td><strong>Điểm trung bình cả lớp:</strong> ${avgGpa}</td>
+                        </tr>
+                    </table>
+                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">II. DANH SÁCH HỌC SINH LỚP ${esc(m.className || '')}</h3>
+                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11.5pt;">
                         <thead>
-                            <tr style="background:#f1f5f9;">
+                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
                                 <th style="width:42px;">STT</th>
-                                <th>Họ và tên</th>
-                                <th style="width:65px;">Giới tính</th>
-                                <th style="width:90px;">Ngày sinh</th>
+                                <th>Họ và tên học sinh</th>
+                                <th style="width:72px;">Giới tính</th>
+                                <th style="width:95px;">Ngày sinh</th>
                                 <th style="width:75px;">Dân tộc</th>
                                 <th style="width:65px;">Tổ</th>
-                                <th style="width:55px;">ĐTB</th>
-                                <th style="width:95px;">Học lực</th>
+                                <th style="width:60px;">ĐTB</th>
+                                <th style="width:105px;">Học lực</th>
                             </tr>
                         </thead>
-                        <tbody>${studentRows}</tbody>
+                        <tbody>${studentRowsHTML}</tbody>
                     </table>
-                    <h3 style="font-size:12pt; margin:16px 0 6px 0;">II. SỔ VINH DANH HỌC SINH TIÊU BIỂU</h3>
-                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:10.5pt;">
+                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">III. BẢNG TỔNG HỢP THI ĐUA CÁC TỔ CẢ NĂM (THEO TUẦN)</h3>
+                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11pt;">
                         <thead>
-                            <tr style="background:#fef3c7;">
-                                <th style="width:85px;">Tháng</th>
-                                <th style="width:165px;">Học sinh</th>
-                                <th style="width:65px;">Tổ</th>
-                                <th style="width:165px;">Danh hiệu</th>
+                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
+                                <th style="width:85px;">Tuần</th>
+                                ${rankingHeaderCols}
+                                <th style="width:130px;">Tổ hạng Nhất</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rankingRowsHTML}</tbody>
+                    </table>
+                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">IV. KẾT QUẢ RÈN LUYỆN & HẠNH KIỂM CẢ NĂM (THÁNG 9 ĐẾN THÁNG 5)</h3>
+                    <table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:10pt;">
+                        <thead>
+                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
+                                <th style="width:34px;">STT</th>
+                                <th>Họ và tên học sinh</th>
+                                <th style="width:52px;">Tổ</th>
+                                ${conductMonthHeaders}
+                            </tr>
+                        </thead>
+                        <tbody>${conductRowsHTML}</tbody>
+                    </table>
+                    <h3 style="font-size:13.5pt; font-weight:bold; margin:16px 0 6px 0;">V. TỔNG KẾT VINH DANH HỌC SINH TIÊU BIỂU TRONG NĂM</h3>
+                    <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:11.5pt;">
+                        <thead>
+                            <tr style="background-color:#e2e8f0; font-weight:bold; text-align:center;">
+                                <th style="width:45px;">STT</th>
+                                <th style="width:90px;">Tháng</th>
+                                <th>Họ và tên học sinh</th>
+                                <th style="width:70px;">Tổ</th>
+                                <th>Danh hiệu</th>
                                 <th>Thành tích / Ghi chú</th>
                             </tr>
                         </thead>
-                        <tbody>${honorRows}</tbody>
+                        <tbody>${honorRowsHTML}</tbody>
                     </table>
-                    <div style="display:flex; justify-content:space-between; margin-top:26px; font-size:11pt; text-align:center;">
-                        <div style="width:45%;">
-                            <div><strong>XÁC NHẬN CỦA NHÀ TRƯỜNG</strong></div>
-                            <div style="font-style:italic; font-size:9.5pt;">(Ký tên, đóng dấu)</div>
-                        </div>
-                        <div style="width:45%;">
-                            <div>${getFormattedDateVN()}</div>
-                            <div><strong>GIÁO VIÊN CHỦ NHIỆM</strong></div>
-                            <div style="font-style:italic; font-size:9.5pt;">(Ký và ghi rõ họ tên)</div>
-                            <div style="margin-top:46px; font-weight:bold;">${esc(m.teacherName || '')}</div>
-                        </div>
-                    </div>
+                    <table style="width:100%; border:none; margin-top:24px;">
+                        <tr>
+                            <td style="border:none; width:50%;"></td>
+                            <td style="border:none; width:50%; text-align:center;">
+                                <div style="font-style:italic;">${esc(m.province || 'Vĩnh Long')}, ${getFormattedDateVN()}</div>
+                                <div style="font-weight:bold; margin-top:4px;">GIÁO VIÊN CHỦ NHIỆM</div>
+                                <div style="font-style:italic; font-size:11pt;">(Ký và ghi rõ họ tên)</div>
+                                <div style="font-weight:bold; margin-top:55px;">${esc(m.teacherName || '')}</div>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
             `;
         }
         function exportWordVN() {
             const m = classData.meta;
-            const htmlContent = `
-                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-                <head><meta charset="utf-8"><title>Báo Cáo Lớp Chủ Nhiệm</title>
-                <style>body { font-family: "Times New Roman", Times, serif; margin: 24px; } table { border-collapse: collapse; } th, td { border: 1px solid #334155; padding: 5px 7px; }</style>
-                </head><body>${buildReportHTMLVN()}</body></html>
+            const bodyHTML = buildVietnameseReportHTML();
+            const wordDocument = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word"
+                      xmlns="http://www.w3.org/TR/REC-html40">
+                <head>
+                    <meta charset="utf-8">
+                    <title>Hồ Sơ Lớp ${esc(m.className || '')}</title>
+                    <style>
+                        @page { size: A4 portrait; margin: 1.8cm 1.5cm 1.8cm 2cm; }
+                        body { font-family: 'Times New Roman', Times, serif; }
+                        table { border-collapse: collapse; }
+                    </style>
+                </head>
+                <body>${bodyHTML}</body>
+                </html>
             `;
-            const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword;charset=utf-8' });
+            const blob = new Blob(['\uFEFF', wordDocument], { type: 'application/msword;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `BaoCao_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.doc`;
+            a.download = `HoSo_Lop_${sanitizeFileName(m.className)}_${sanitizeFileName(m.unit)}.doc`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('Đã tải file Word (.DOC) tiếng Việt chuẩn!');
+            showToast('Đã xuất file Word (.DOC) tiếng Việt chuẩn in ấn!');
         }
         function exportPDFVN() {
             const m = classData.meta;
-            const win = window.open('', '_blank', 'width=900,height=700');
-            if (!win) {
-                alert('Trình duyệt đang chặn cửa sổ bật lên. Vui lòng cho phép pop-up để xuất PDF / In!');
+            const bodyHTML = buildVietnameseReportHTML();
+            const printWin = window.open('', '_blank', 'width=960,height=800');
+            if (!printWin) {
+                alert('Trình duyệt đang chặn cửa sổ bật lên (Pop-up). Vui lòng cho phép mở cửa sổ để lưu file PDF hoặc in!');
                 return;
             }
-            win.document.write(`
-                <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo Cáo Lớp ${esc(m.className)}</title>
-                <style>
-                    @page { size: A4 portrait; margin: 15mm; }
-                    body { font-family: "Times New Roman", Times, serif; margin: 0; padding: 10px; color: #0f172a; }
-                    table { border-collapse: collapse; } th, td { border: 1px solid #334155; padding: 5px 7px; }
-                    .no-print-bar { text-align: right; margin-bottom: 14px; font-family: Inter, sans-serif; }
-                    .no-print-bar button { padding: 8px 14px; border: none; border-radius: 8px; background: #059669; color: #fff; font-weight: bold; cursor: pointer; }
-                    @media print { .no-print-bar { display: none !important; } }
-                </style></head><body>
-                <div class="no-print-bar"><button onclick="window.print()">Lưu thành PDF / In ngay</button></div>
-                ${buildReportHTMLVN()}
-                </body></html>
+            printWin.document.write(`
+                <!DOCTYPE html>
+                <html lang="vi">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Hồ Sơ Lớp ${esc(m.className || '')} - ${esc(m.unit || '')}</title>
+                    <style>
+                        @page { size: A4 portrait; margin: 15mm 14mm 15mm 18mm; }
+                        body { margin: 0; padding: 16px; background: #fff; color: #000; font-family: 'Times New Roman', Times, serif; }
+                        table { page-break-inside: auto; }
+                        tr { page-break-inside: avoid; page-break-after: auto; }
+                        @media print {
+                            body { padding: 0; }
+                            .no-print-bar { display: none !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="no-print-bar" style="background:#f1f5f9; border:1px solid #cbd5e1; padding:10px 14px; border-radius:8px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; font-family:sans-serif; font-size:13px;">
+                        <span><strong>Mẹo lưu PDF:</strong> Trong hộp thoại in hiện ra, chọn mục đích là <strong>"Lưu dưới dạng PDF" (Save as PDF)</strong>.</span>
+                        <button onclick="window.print()" style="background:#e11d48; color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:bold; cursor:pointer;">Lưu PDF / In Ngay</button>
+                    </div>
+                    ${bodyHTML}
+                    <script>
+                        window.onload = function() {
+                            setTimeout(function() { window.print(); }, 350);
+                        };
+                    <\/script>
+                </body>
+                </html>
             `);
-            win.document.close();
-            setTimeout(() => { try { win.print(); } catch (_) {} }, 250);
+            printWin.document.close();
+            showToast('Đang mở bản in / lưu file PDF tiếng Việt!');
         }
-
         function toggleDarkMode() {
             const isDark = document.documentElement.classList.toggle('dark');
             localStorage.setItem('gvcn_theme_pref', isDark ? 'dark' : 'light');
